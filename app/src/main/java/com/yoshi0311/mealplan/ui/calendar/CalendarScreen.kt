@@ -76,7 +76,7 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
     Box(Modifier.fillMaxSize().onGloballyPositioned { rootOrigin = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("식단", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("뭐먹", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("  ${monthOf.monthValue}월", style = MaterialTheme.typography.bodySmall, color = LocalMealColors.current.mute)
                 Box(Modifier.weight(1f))
                 IconButton(onClick = { scope.launch { pager.animateScrollToPage(WEEKS_BACK) } }) {
@@ -90,7 +90,7 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
         ExtendedFloatingActionButton(
             onClick = vm::openAndPick,
             icon = { Icon(painterResource(R.drawable.ic_casino), contentDescription = null) },
-            text = { Text("뭐 먹지?") },
+            text = { Text("뭐먹") },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
         // 드래그 안내 띠 / 옮긴 뒤 되돌리기
@@ -126,12 +126,12 @@ private fun WeekPage(start: LocalDate, thisMonday: LocalDate, today: LocalDate, 
         thisMonday -> "이번 주"; thisMonday.plusWeeks(1) -> "다음 주"; thisMonday.minusWeeks(1) -> "지난 주"
         else -> { val th = start.plusDays(3); "${th.monthValue}월 ${(th.dayOfMonth - 1) / 7 + 1}주" }
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 2.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, fontSize = 11.sp, color = if (start == thisMonday) MaterialTheme.colorScheme.primary else mc.mute, fontWeight = FontWeight.Medium)
             Text("${start.monthValue}.${start.dayOfMonth} – ${start.plusDays(6).monthValue}.${start.plusDays(6).dayOfMonth}", fontSize = 11.sp, color = mc.mute)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
             for (i in 0..6) {
                 val d = start.plusDays(i.toLong())
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -143,14 +143,14 @@ private fun WeekPage(start: LocalDate, thisMonday: LocalDate, today: LocalDate, 
             }
         }
         for (slot in listOf(Slot.LUNCH, Slot.DINNER)) {
-            Row(Modifier.fillMaxWidth().weight(1f).padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            Row(Modifier.fillMaxWidth().weight(1f).padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
                 for (i in 0..6) {
                     val d = start.plusDays(i.toLong())
                     DayCell(d, slot, today, cards[d.toString()]?.get(slot).orEmpty(), drag, Modifier.weight(1f).fillMaxSize(), onDayClick)
                 }
             }
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
     }
 }
 
@@ -169,8 +169,8 @@ private fun DayCell(date: LocalDate, slot: String, today: LocalDate, cards: List
             .background(if (target != null) mc.card else if (date == today) mc.today else mc.cell)
             .then(if (target != null) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(7.dp)) else Modifier)
             .clickable(enabled = !drag.active) { onDayClick(date) }
-            .padding(3.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+            .padding(2.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         val others = cards.filter { it.id != drag.card?.id }
         cards.forEachIndexed { _, c ->
@@ -191,7 +191,7 @@ fun InsertLine() {
 @Composable
 fun MenuCard(card: PlanCard, modifier: Modifier = Modifier) {
     val mc = LocalMealColors.current
-    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(mc.card).padding(horizontal = 4.dp, vertical = 3.dp)) {
-        Text(card.name, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (card.isOut) mc.out else mc.home)
+    Box(modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(mc.card).padding(horizontal = 2.dp, vertical = 2.dp)) {
+        Text(card.name, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (card.isOut) mc.out else mc.home, letterSpacing = (-0.3).sp)
     }
 }

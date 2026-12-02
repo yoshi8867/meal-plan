@@ -74,12 +74,15 @@ class CalendarViewModel @Inject constructor(private val repo: MealRepository, pr
     var editing by mutableStateOf<PlanCard?>(null); private set
     var hits by mutableStateOf<List<Menu>>(emptyList()); private set
     var stats by mutableStateOf<Map<Int, MenuStat>>(emptyMap()); private set
+    /** 시트에서 점심/저녁 영역을 탭하면 거기에 추가. null이면 기본 규칙 */
+    var targetSlot by mutableStateOf<String?>(null); private set
+    fun chooseSlot(slot: String) { targetSlot = slot; cancelEdit() }
 
     /** 제안 필터: null 전체, true 외식만, false 집밥만. showOld = 띠에 "2주 안 먹은 것" 목록 표시 중 */
     var filter by mutableStateOf<Boolean?>(null); private set
     var showOld by mutableStateOf(false); private set
 
-    fun open(date: LocalDate) { openDate = date; query = ""; editing = null; hits = emptyList(); showOld = false; refreshStats() }
+    fun open(date: LocalDate) { openDate = date; query = ""; editing = null; hits = emptyList(); showOld = false; targetSlot = null; refreshStats() }
     /** FAB "뭐 먹지?": 오늘 시트 + 하나 뽑기 */
     fun openAndPick() { open(today); pickRandom() }
 
@@ -109,7 +112,7 @@ class CalendarViewModel @Inject constructor(private val repo: MealRepository, pr
         val n = query.trim(); if (n.isEmpty()) return
         val e = editing
         viewModelScope.launch {
-            if (e != null) repo.editCard(e.id, n, isOut) else repo.addCard(d, n, isOut, settings.fillEmptyFirst)
+            if (e != null) repo.editCard(e.id, n, isOut) else repo.addCard(d, n, isOut, settings.fillEmptyFirst, targetSlot)
             cancelEdit(); refreshStats()
         }
     }

@@ -40,10 +40,10 @@ class MealRepository @Inject constructor(
     }
 
     /** 카드 추가. fillEmptyFirst면 점심 비었을 때 점심, 아니면 저녁 끝 */
-    suspend fun addCard(date: LocalDate, name: String, isOut: Boolean, fillEmptyFirst: Boolean): Plan {
+    suspend fun addCard(date: LocalDate, name: String, isOut: Boolean, fillEmptyFirst: Boolean, slotOverride: String? = null): Plan {
         val menu = upsertMenu(name, isOut)
         val d = date.toString()
-        val slot = if (fillEmptyFirst && planDao.slotList(d, Slot.LUNCH).isEmpty()) Slot.LUNCH else Slot.DINNER
+        val slot = slotOverride ?: if (fillEmptyFirst && planDao.slotList(d, Slot.LUNCH).isEmpty()) Slot.LUNCH else Slot.DINNER
         val ord = planDao.slotList(d, slot).size
         val p = Plan(date = d, slot = slot, menuId = menu.id, ord = ord)
         return p.copy(id = planDao.insert(p).toInt())

@@ -46,7 +46,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,8 +89,11 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
                 Strip(vm)
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // 수정 진입·칩 선택처럼 밖에서 글이 바뀌면 커서를 맨 끝으로
+                    var tfv by remember { mutableStateOf(TextFieldValue(vm.query)) }
+                    LaunchedEffect(vm.query) { if (tfv.text != vm.query) tfv = TextFieldValue(vm.query, TextRange(vm.query.length)) }
                     OutlinedTextField(
-                        value = vm.query, onValueChange = vm::onQuery, singleLine = true,
+                        value = tfv, onValueChange = { tfv = it; vm.onQuery(it.text) }, singleLine = true,
                         placeholder = { Text("메뉴 또는 식당") },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.submit() }),
@@ -115,9 +120,11 @@ private fun SlotBox(date: String, slot: String, cards: List<PlanCard>, drag: Dra
     val haptic = LocalHapticFeedback.current
     val target = drag.target?.takeIf { it.date == date && it.slot == slot }
     val others = cards.filter { it.id != drag.card?.id }
+    val chosen = vm.targetSlot == slot && vm.editing == null
     Column(
         Modifier.fillMaxWidth().dropCell(drag, date, slot).clip(RoundedCornerShape(12.dp)).background(if (target != null) mc.today else mc.cell)
-            .then(if (target != null) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
+            .then(if (target != null || chosen) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
+            .clickable { vm.chooseSlot(slot) }
             .padding(6.dp).defaultMinSize(minHeight = 40.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -141,8 +148,6 @@ private fun CardRow(c: PlanCard, editing: Boolean, modifier: Modifier, onClick: 
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(14.dp).height(10.dp).border(2.dp, mc.line)) // ≡ 손잡이
-        Spacer(Modifier.width(8.dp))
         Text(c.name, fontSize = 14.sp, color = if (c.isOut) mc.out else mc.home)
     }
 }

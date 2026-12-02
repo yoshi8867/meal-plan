@@ -18,10 +18,14 @@ val LocalMealColors = staticCompositionLocalOf {
 private val DarkColorScheme = darkColorScheme(
     primary = GreenDark, onPrimary = Color(0xFF0E2A0F), background = BgDark, surface = BgDark,
     onBackground = FgDark, onSurface = FgDark, surfaceVariant = CellDark, onSurfaceVariant = MuteDark, outline = LineDark,
+    primaryContainer = TodayDark, onPrimaryContainer = GreenDark, secondaryContainer = TodayDark, onSecondaryContainer = GreenDark,
+    surfaceContainer = CellDark, surfaceContainerLow = CardDark, surfaceContainerHigh = CellDark,
 )
 private val LightColorScheme = lightColorScheme(
     primary = GreenLight, onPrimary = Color.White, background = BgLight, surface = BgLight,
     onBackground = FgLight, onSurface = FgLight, surfaceVariant = CellLight, onSurfaceVariant = MuteLight, outline = LineLight,
+    primaryContainer = TodayLight, onPrimaryContainer = GreenLight, secondaryContainer = TodayLight, onSecondaryContainer = GreenLight,
+    surfaceContainer = CellLight, surfaceContainerLow = CardLight, surfaceContainerHigh = CellLight,
 )
 
 @Composable
