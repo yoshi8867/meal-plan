@@ -9,8 +9,11 @@ import com.yoshi0311.mealplan.data.AppSettings
 import com.yoshi0311.mealplan.data.MealRepository
 import com.yoshi0311.mealplan.data.Menu
 import com.yoshi0311.mealplan.data.MenuStat
+import com.yoshi0311.mealplan.data.Plan
 import com.yoshi0311.mealplan.data.PlanCard
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -25,6 +28,9 @@ import javax.inject.Inject
 const val WEEKS_BACK = 52
 const val WEEKS_FWD = 52
 
+val DAY_NAMES = listOf("월", "화", "수", "목", "금", "토", "일")
+fun slotName(slot: String) = if (slot == com.yoshi0311.mealplan.data.Slot.LUNCH) "점심" else "저녁"
+
 @HiltViewModel
 class CalendarViewModel @Inject constructor(private val repo: MealRepository, private val settings: AppSettings) : ViewModel() {
     val today: LocalDate = LocalDate.now()
@@ -38,6 +44,28 @@ class CalendarViewModel @Inject constructor(private val repo: MealRepository, pr
 
     fun weekStart(page: Int): LocalDate = thisMonday.plusWeeks((page - WEEKS_BACK).toLong())
 
+    // ── 드래그 ──
+    val gridDrag = DragController(viewModelScope) { c, t -> moveWithUndo(c, t) }
+    val sheetDrag = DragController(viewModelScope) { c, t -> repo.moveCard(c.id, LocalDate.parse(t.date), t.slot, t.index) }
+
+    /** 상단 띠 문구 + 되돌리기 스냅샷 */
+    var notice by mutableStateOf<String?>(null); private set
+    var undo by mutableStateOf<Plan?>(null); private set
+    private var noticeJob: Job? = null
+
+    private suspend fun moveWithUndo(c: PlanCard, t: DropTarget) {
+        val before = repo.snapshot(c.id)
+        repo.moveCard(c.id, LocalDate.parse(t.date), t.slot, t.index)
+        val d = LocalDate.parse(t.date)
+        undo = before
+        showNotice("${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 ${slotName(t.slot)}으로 옮겼습니다", 2500)
+    }
+    fun undoMove() { val p = undo ?: return; undo = null; notice = null; viewModelScope.launch { repo.restore(p) } }
+    private fun showNotice(text: String, ms: Long) {
+        noticeJob?.cancel(); notice = text
+        noticeJob = viewModelScope.launch { delay(ms); notice = null; undo = null }
+    }
+
     // ── 바텀시트 상태 ──
     var openDate by mutableStateOf<LocalDate?>(null); private set
     var query by mutableStateOf(""); private set
@@ -47,7 +75,7 @@ class CalendarViewModel @Inject constructor(private val repo: MealRepository, pr
     var stats by mutableStateOf<Map<Int, MenuStat>>(emptyMap()); private set
 
     fun open(date: LocalDate) { openDate = date; query = ""; editing = null; hits = emptyList(); refreshStats() }
-    fun close() { openDate = null }
+    fun close() { openDate = null; sheetDrag.cancel() }
 
     fun onQuery(q: String) {
         query = q

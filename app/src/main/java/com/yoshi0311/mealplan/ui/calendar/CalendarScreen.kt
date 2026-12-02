@@ -1,16 +1,20 @@
 package com.yoshi0311.mealplan.ui.calendar
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -23,16 +27,24 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -45,8 +57,6 @@ import com.yoshi0311.mealplan.ui.theme.LocalMealColors
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-private val DAY_NAMES = listOf("월", "화", "수", "목", "금", "토", "일")
-
 /** 한 페이지 = 한 주 = 화면 절반. 두 주가 보이고 한 주씩 스냅 */
 private val HalfPage = object : PageSize {
     override fun Density.calculateMainAxisPageSize(availableSpace: Int, pageSpacing: Int) = (availableSpace - pageSpacing) / 2
@@ -55,13 +65,15 @@ private val HalfPage = object : PageSize {
 @Composable
 fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
     val cards by vm.cards.collectAsStateWithLifecycle()
-    val onDayClick: (LocalDate) -> Unit = vm::open
+    val drag = vm.gridDrag
+    drag.cards = cards
     vm.openDate?.let { d -> DaySheet(d, cards[d.toString()].orEmpty(), vm) }
     val pager = rememberPagerState(initialPage = WEEKS_BACK) { WEEKS_BACK + WEEKS_FWD + 1 }
     val scope = rememberCoroutineScope()
     val monthOf = vm.weekStart(pager.currentPage).plusDays(3)
+    var rootOrigin by remember { mutableStateOf(Offset.Zero) }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { rootOrigin = it.positionInRoot() }) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("식단", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -71,21 +83,44 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
                     Icon(painterResource(R.drawable.ic_today), contentDescription = "오늘")
                 }
             }
-            VerticalPager(state = pager, pageSize = HalfPage, beyondViewportPageCount = 1, modifier = Modifier.weight(1f)) { page ->
-                WeekPage(vm.weekStart(page), vm.thisMonday, vm.today, cards, onDayClick)
+            VerticalPager(state = pager, pageSize = HalfPage, beyondViewportPageCount = 1, userScrollEnabled = !drag.active, modifier = Modifier.weight(1f)) { page ->
+                WeekPage(vm.weekStart(page), vm.thisMonday, vm.today, cards, drag, vm::open)
             }
         }
         ExtendedFloatingActionButton(
-            onClick = { onDayClick(vm.today) },
+            onClick = { vm.open(vm.today) },
             icon = { Icon(painterResource(R.drawable.ic_casino), contentDescription = null) },
             text = { Text("뭐 먹지?") },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
+        // 드래그 안내 띠 / 옮긴 뒤 되돌리기
+        val noticeText = when {
+            drag.active -> drag.target?.let { t -> val d = LocalDate.parse(t.date); "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 · ${slotName(t.slot)} ${t.index + 1}번째" } ?: "놓을 칸으로 끌어가세요"
+            else -> vm.notice
+        }
+        if (noticeText != null) Notice(noticeText, if (!drag.active && vm.undo != null) vm::undoMove else null, Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
+        // 고스트 카드
+        drag.card?.let { c ->
+            val p = drag.pos - rootOrigin
+            MenuCard(c, Modifier.offset { IntOffset(p.x.toInt() - 40.dp.roundToPx(), p.y.toInt() - 48.dp.roundToPx()) }.width(84.dp).rotate(-3f)
+                .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(5.dp)))
+        }
     }
 }
 
 @Composable
-private fun WeekPage(start: LocalDate, thisMonday: LocalDate, today: LocalDate, cards: Map<String, Map<String, List<PlanCard>>>, onDayClick: (LocalDate) -> Unit) {
+fun Notice(text: String, onUndo: (() -> Unit)?, modifier: Modifier = Modifier) {
+    Row(
+        modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.onSurface).padding(horizontal = 14.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(text, fontSize = 13.sp, color = MaterialTheme.colorScheme.surface)
+        if (onUndo != null) Text("되돌리기", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable(onClick = onUndo))
+    }
+}
+
+@Composable
+private fun WeekPage(start: LocalDate, thisMonday: LocalDate, today: LocalDate, cards: Map<String, Map<String, List<PlanCard>>>, drag: DragController, onDayClick: (LocalDate) -> Unit) {
     val mc = LocalMealColors.current
     val label = when (start) {
         thisMonday -> "이번 주"; thisMonday.plusWeeks(1) -> "다음 주"; thisMonday.minusWeeks(1) -> "지난 주"
@@ -111,28 +146,45 @@ private fun WeekPage(start: LocalDate, thisMonday: LocalDate, today: LocalDate, 
             Row(Modifier.fillMaxWidth().weight(1f).padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 for (i in 0..6) {
                     val d = start.plusDays(i.toLong())
-                    DayCell(d, today, cards[d.toString()]?.get(slot).orEmpty(), Modifier.weight(1f).fillMaxSize(), onDayClick)
+                    DayCell(d, slot, today, cards[d.toString()]?.get(slot).orEmpty(), drag, Modifier.weight(1f).fillMaxSize(), onDayClick)
                 }
             }
         }
-        Box(Modifier.height(6.dp))
+        Spacer(Modifier.height(6.dp))
     }
 }
 
 @Composable
-private fun DayCell(date: LocalDate, today: LocalDate, cards: List<PlanCard>, modifier: Modifier, onDayClick: (LocalDate) -> Unit) {
+private fun DayCell(date: LocalDate, slot: String, today: LocalDate, cards: List<PlanCard>, drag: DragController, modifier: Modifier, onDayClick: (LocalDate) -> Unit) {
     val mc = LocalMealColors.current
+    val haptic = LocalHapticFeedback.current
+    val key = date.toString()
+    val target = drag.target?.takeIf { it.date == key && it.slot == slot }
+    val dim = drag.active && target == null
     Column(
         modifier
-            .alpha(if (date < today) 0.55f else 1f)
+            .dropCell(drag, key, slot)
+            .alpha(if (date < today && !drag.active) 0.55f else if (dim) 0.6f else 1f)
             .clip(RoundedCornerShape(7.dp))
-            .background(if (date == today) mc.today else mc.cell)
-            .clickable { onDayClick(date) }
+            .background(if (target != null) mc.card else if (date == today) mc.today else mc.cell)
+            .then(if (target != null) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(7.dp)) else Modifier)
+            .clickable(enabled = !drag.active) { onDayClick(date) }
             .padding(3.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        cards.forEach { MenuCard(it) }
+        val others = cards.filter { it.id != drag.card?.id }
+        cards.forEachIndexed { _, c ->
+            val lifted = c.id == drag.card?.id
+            if (target != null && others.indexOf(c) == target.index && !lifted) InsertLine()
+            MenuCard(c, Modifier.dragCard(drag, c, haptic).alpha(if (lifted) 0.25f else 1f))
+        }
+        if (target != null && target.index >= others.size) InsertLine()
     }
+}
+
+@Composable
+fun InsertLine() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 2.dp).height(3.dp).clip(RoundedCornerShape(2.dp)).background(MaterialTheme.colorScheme.primary))
 }
 
 /** 카드엔 이름만. 외식/집밥은 글자색 */
@@ -140,7 +192,6 @@ private fun DayCell(date: LocalDate, today: LocalDate, cards: List<PlanCard>, mo
 fun MenuCard(card: PlanCard, modifier: Modifier = Modifier) {
     val mc = LocalMealColors.current
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(mc.card).padding(horizontal = 4.dp, vertical = 3.dp)) {
-        Text(card.name, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            color = if (card.isOut) mc.out else mc.home, textAlign = TextAlign.Start)
+        Text(card.name, fontSize = 11.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (card.isOut) mc.out else mc.home)
     }
 }

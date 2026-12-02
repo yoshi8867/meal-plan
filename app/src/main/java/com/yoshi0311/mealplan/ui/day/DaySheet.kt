@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
@@ -28,15 +29,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yoshi0311.mealplan.data.Menu
@@ -44,10 +55,14 @@ import com.yoshi0311.mealplan.data.MenuStat
 import com.yoshi0311.mealplan.data.PlanCard
 import com.yoshi0311.mealplan.data.Slot
 import com.yoshi0311.mealplan.ui.calendar.CalendarViewModel
+import com.yoshi0311.mealplan.ui.calendar.DAY_NAMES
+import com.yoshi0311.mealplan.ui.calendar.DragController
+import com.yoshi0311.mealplan.ui.calendar.InsertLine
+import com.yoshi0311.mealplan.ui.calendar.dragCard
+import com.yoshi0311.mealplan.ui.calendar.dropCell
+import com.yoshi0311.mealplan.ui.calendar.slotName
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
 import java.time.LocalDate
-
-private val DAY_NAMES = listOf("월", "화", "수", "목", "금", "토", "일")
 
 /** 그날 점심/저녁 칸 + 자동완성 띠 + 입력 행. 키보드가 올라와도 짧게 */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,48 +72,77 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
+    val drag = vm.sheetDrag
+    drag.cards = mapOf(date.toString() to cards)
+    var origin by remember { mutableStateOf(Offset.Zero) }
 
     ModalBottomSheet(onDismissRequest = vm::close, sheetState = sheet) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}.${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Box(Modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}.${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-            for (slot in listOf(Slot.LUNCH, Slot.DINNER)) {
-                Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(mc.cell).padding(6.dp).defaultMinSize(minHeight = 40.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(if (slot == Slot.LUNCH) "점심" else "저녁", fontSize = 10.5.sp, color = mc.mute, modifier = Modifier.padding(horizontal = 4.dp))
-                    cards[slot].orEmpty().forEach { c ->
-                        val editing = vm.editing?.id == c.id
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(mc.card)
-                                .then(if (editing) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
-                                .clickable { if (editing) vm.cancelEdit() else vm.startEdit(c) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(Modifier.width(14.dp).height(10.dp).border(2.dp, mc.line)) // 손잡이 모양 (ROADMAP 6에서 드래그)
-                            Spacer(Modifier.width(8.dp))
-                            Text(c.name, fontSize = 14.sp, color = if (c.isOut) mc.out else mc.home)
-                        }
-                    }
+                for (slot in listOf(Slot.LUNCH, Slot.DINNER)) SlotBox(date.toString(), slot, cards[slot].orEmpty(), drag, vm)
+
+                Strip(vm)
+
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = vm.query, onValueChange = vm::onQuery, singleLine = true,
+                        placeholder = { Text("메뉴 또는 식당") },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { vm.submit() }),
+                        modifier = Modifier.weight(1f).focusRequester(focus),
+                    )
+                    Seg(vm.isOut, vm::chooseOut)
+                    Button(onClick = vm::submit, enabled = vm.query.isNotBlank()) { Text(if (vm.editing != null) "저장" else "추가") }
                 }
             }
-
-            Strip(vm)
-
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = vm.query, onValueChange = vm::onQuery, singleLine = true,
-                    placeholder = { Text("메뉴 또는 식당") },
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { vm.submit() }),
-                    modifier = Modifier.weight(1f).focusRequester(focus),
-                )
-                Seg(vm.isOut, vm::chooseOut)
-                Button(onClick = vm::submit, enabled = vm.query.isNotBlank()) { Text(if (vm.editing != null) "저장" else "추가") }
+            // 고스트 카드 (시트 안)
+            drag.card?.let { c ->
+                val p = drag.pos - origin
+                CardRow(c, false, Modifier.offset { IntOffset(p.x.toInt() - 60.dp.roundToPx(), p.y.toInt() - 50.dp.roundToPx()) }.width(200.dp).rotate(-2f)
+                    .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)), null)
             }
         }
+    }
+}
+
+/** 점심 또는 저녁 칸: 카드 세로 목록 + 드롭 대상 */
+@Composable
+private fun SlotBox(date: String, slot: String, cards: List<PlanCard>, drag: DragController, vm: CalendarViewModel) {
+    val mc = LocalMealColors.current
+    val haptic = LocalHapticFeedback.current
+    val target = drag.target?.takeIf { it.date == date && it.slot == slot }
+    val others = cards.filter { it.id != drag.card?.id }
+    Column(
+        Modifier.fillMaxWidth().dropCell(drag, date, slot).clip(RoundedCornerShape(12.dp)).background(if (target != null) mc.today else mc.cell)
+            .then(if (target != null) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)) else Modifier)
+            .padding(6.dp).defaultMinSize(minHeight = 40.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(slotName(slot), fontSize = 10.5.sp, color = mc.mute, modifier = Modifier.padding(horizontal = 4.dp))
+        cards.forEach { c ->
+            val lifted = c.id == drag.card?.id
+            if (target != null && !lifted && others.indexOf(c) == target.index) InsertLine()
+            CardRow(c, vm.editing?.id == c.id, Modifier.dragCard(drag, c, haptic).alpha(if (lifted) 0.25f else 1f)) { if (vm.editing?.id == c.id) vm.cancelEdit() else vm.startEdit(c) }
+        }
+        if (target != null && target.index >= others.size) InsertLine()
+    }
+}
+
+@Composable
+private fun CardRow(c: PlanCard, editing: Boolean, modifier: Modifier, onClick: (() -> Unit)?) {
+    val mc = LocalMealColors.current
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(mc.card)
+            .then(if (editing) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(14.dp).height(10.dp).border(2.dp, mc.line)) // ≡ 손잡이
+        Spacer(Modifier.width(8.dp))
+        Text(c.name, fontSize = 14.sp, color = if (c.isOut) mc.out else mc.home)
     }
 }
 
@@ -131,11 +175,10 @@ private fun Strip(vm: CalendarViewModel) {
 }
 
 @Composable
-private fun Chip(text: String, color: Color = LocalMealColors.current.mute.copy(alpha = 0f), onClick: () -> Unit) {
+private fun Chip(text: String, color: Color? = null, onClick: () -> Unit) {
     val mc = LocalMealColors.current
-    val border = if (color.alpha == 0f) mc.line else color
-    Text(text, fontSize = 12.5.sp, color = if (color.alpha == 0f) MaterialTheme.colorScheme.onSurface else color,
-        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(mc.cell).border(1.dp, border, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp))
+    Text(text, fontSize = 12.5.sp, color = color ?: MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(mc.cell).border(1.dp, color ?: mc.line, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp))
 }
 
 @Composable
