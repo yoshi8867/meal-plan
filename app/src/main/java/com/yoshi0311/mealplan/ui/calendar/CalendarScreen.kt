@@ -43,6 +43,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -192,6 +195,8 @@ fun InsertLine() {
 fun MenuCard(card: PlanCard, modifier: Modifier = Modifier) {
     val mc = LocalMealColors.current
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(mc.card).padding(horizontal = 2.dp, vertical = 2.dp)) {
-        Text(card.name, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (card.isOut) mc.out else mc.home, letterSpacing = (-0.3).sp)
+        // 메모가 있으면 이름 끝에 작은 점
+        val label = buildAnnotatedString { append(card.name); if (card.memo != null) withStyle(SpanStyle(fontSize = 5.sp, color = mc.mute)) { append(" ●") } }
+        Text(label, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (card.isOut) mc.out else mc.home, letterSpacing = (-0.3).sp)
     }
 }

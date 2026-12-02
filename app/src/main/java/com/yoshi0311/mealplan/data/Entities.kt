@@ -34,6 +34,7 @@ data class Plan(
     val slot: String,          // Slot.LUNCH | Slot.DINNER
     val menuId: Int,
     val ord: Int = 0,
+    val memo: String? = null,   // 메뉴 인스턴스(카드)에 붙는 메모. 옮기면 따라감
     val serverId: String? = null,
     val syncStatus: String = SyncStatus.PENDING,
     val localUpdatedAt: Long = System.currentTimeMillis(),
@@ -54,6 +55,7 @@ data class PlanCard(
     val menuId: Int,
     val name: String,
     val isOut: Boolean,
+    val memo: String? = null,
 )
 
 /** 메뉴별 집계: 오늘 이전 카드 수와 마지막 날 */

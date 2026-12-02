@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -49,9 +51,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
+import com.yoshi0311.mealplan.R
 import com.yoshi0311.mealplan.data.Menu
 import com.yoshi0311.mealplan.data.MenuStat
 import com.yoshi0311.mealplan.data.PlanCard
@@ -88,7 +93,8 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
 
                 Strip(vm)
 
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutSeg(vm.isOut, vm::chooseOut)
                     // 수정 진입·칩 선택처럼 밖에서 글이 바뀌면 커서를 맨 끝으로
                     var tfv by remember { mutableStateOf(TextFieldValue(vm.query)) }
                     LaunchedEffect(vm.query) { if (tfv.text != vm.query) tfv = TextFieldValue(vm.query, TextRange(vm.query.length)) }
@@ -99,9 +105,17 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
                         keyboardActions = KeyboardActions(onDone = { vm.submit() }),
                         modifier = Modifier.weight(1f).focusRequester(focus),
                     )
-                    OutSeg(vm.isOut, vm::chooseOut)
+                    IconButton(onClick = vm::toggleMemo, modifier = Modifier.width(36.dp)) {
+                        Icon(painterResource(R.drawable.ic_sticky_note_2), contentDescription = "메모",
+                            tint = if (vm.memoOpen || vm.memo.isNotBlank()) MaterialTheme.colorScheme.primary else mc.mute)
+                    }
                     Button(onClick = vm::submit, enabled = vm.query.isNotBlank()) { Text(if (vm.editing != null) "저장" else "추가") }
                 }
+                if (vm.memoOpen) OutlinedTextField(
+                    value = vm.memo, onValueChange = vm::onMemo, singleLine = true, placeholder = { Text("메모 (이 카드에만)") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { vm.submit() }),
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
             // 고스트 카드 (시트 안)
             drag.card?.let { c ->
@@ -149,6 +163,7 @@ private fun CardRow(c: PlanCard, editing: Boolean, modifier: Modifier, onClick: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(c.name, fontSize = 14.sp, color = if (c.isOut) mc.out else mc.home)
+        c.memo?.let { Text(it, fontSize = 11.sp, color = mc.mute, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp).weight(1f)) }
     }
 }
 

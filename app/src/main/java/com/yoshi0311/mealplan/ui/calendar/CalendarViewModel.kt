@@ -76,6 +76,11 @@ class CalendarViewModel @Inject constructor(private val repo: MealRepository, pr
     var stats by mutableStateOf<Map<Int, MenuStat>>(emptyMap()); private set
     /** 시트에서 점심/저녁 영역을 탭하면 거기에 추가. null이면 기본 규칙 */
     var targetSlot by mutableStateOf<String?>(null); private set
+    /** 카드 메모 (메뉴가 아니라 이 카드에 귀속) */
+    var memo by mutableStateOf(""); private set
+    var memoOpen by mutableStateOf(false); private set
+    fun onMemo(s: String) { memo = s }
+    fun toggleMemo() { memoOpen = !memoOpen }
     fun chooseSlot(slot: String) { targetSlot = slot; cancelEdit() }
 
     /** 제안 필터: null 전체, true 외식만, false 집밥만. showOld = 띠에 "2주 안 먹은 것" 목록 표시 중 */
@@ -103,8 +108,8 @@ class CalendarViewModel @Inject constructor(private val repo: MealRepository, pr
     }
     fun chooseOut(v: Boolean) { isOut = v }
     fun pick(m: Menu) { query = m.name; isOut = m.isOut; hits = emptyList(); showOld = false }
-    fun startEdit(c: PlanCard) { editing = c; query = c.name; isOut = c.isOut; hits = emptyList() }
-    fun cancelEdit() { editing = null; query = ""; hits = emptyList(); showOld = false }
+    fun startEdit(c: PlanCard) { editing = c; query = c.name; isOut = c.isOut; hits = emptyList(); memo = c.memo ?: ""; memoOpen = memo.isNotEmpty() }
+    fun cancelEdit() { editing = null; query = ""; hits = emptyList(); showOld = false; memo = ""; memoOpen = false }
 
     /** 추가(맨 끝 또는 빈 칸 먼저) 또는 수정 저장 */
     fun submit() {
@@ -112,7 +117,7 @@ class CalendarViewModel @Inject constructor(private val repo: MealRepository, pr
         val n = query.trim(); if (n.isEmpty()) return
         val e = editing
         viewModelScope.launch {
-            if (e != null) repo.editCard(e.id, n, isOut) else repo.addCard(d, n, isOut, settings.fillEmptyFirst, targetSlot)
+            if (e != null) repo.editCard(e.id, n, isOut, memo) else repo.addCard(d, n, isOut, settings.fillEmptyFirst, targetSlot, memo)
             cancelEdit(); refreshStats()
         }
     }

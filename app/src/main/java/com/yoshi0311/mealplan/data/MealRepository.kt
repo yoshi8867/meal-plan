@@ -40,12 +40,12 @@ class MealRepository @Inject constructor(
     }
 
     /** 카드 추가. fillEmptyFirst면 점심 비었을 때 점심, 아니면 저녁 끝 */
-    suspend fun addCard(date: LocalDate, name: String, isOut: Boolean, fillEmptyFirst: Boolean, slotOverride: String? = null): Plan {
+    suspend fun addCard(date: LocalDate, name: String, isOut: Boolean, fillEmptyFirst: Boolean, slotOverride: String? = null, memo: String? = null): Plan {
         val menu = upsertMenu(name, isOut)
         val d = date.toString()
         val slot = slotOverride ?: if (fillEmptyFirst && planDao.slotList(d, Slot.LUNCH).isEmpty()) Slot.LUNCH else Slot.DINNER
         val ord = planDao.slotList(d, slot).size
-        val p = Plan(date = d, slot = slot, menuId = menu.id, ord = ord)
+        val p = Plan(date = d, slot = slot, menuId = menu.id, ord = ord, memo = memo?.trim()?.ifEmpty { null })
         return p.copy(id = planDao.insert(p).toInt())
     }
 
@@ -63,10 +63,11 @@ class MealRepository @Inject constructor(
         planDao.updateAll(changed)
     }
 
-    suspend fun editCard(id: Int, name: String, isOut: Boolean) {
+    suspend fun editCard(id: Int, name: String, isOut: Boolean, memo: String? = null) {
         val p = planDao.byId(id) ?: return
         val menu = upsertMenu(name, isOut)
-        if (menu.id != p.menuId) planDao.update(p.copy(menuId = menu.id, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+        val m = memo?.trim()?.ifEmpty { null }
+        if (menu.id != p.menuId || m != p.memo) planDao.update(p.copy(menuId = menu.id, memo = m, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
     }
 
     suspend fun deleteCard(id: Int) {

@@ -32,7 +32,7 @@ interface MenuDao {
 
 @Dao
 interface PlanDao {
-    @Query("""SELECT p.id, p.date, p.slot, p.ord, p.menuId, m.name, m.isOut FROM plans p JOIN menus m ON m.id = p.menuId
+    @Query("""SELECT p.id, p.date, p.slot, p.ord, p.menuId, m.name, m.isOut, p.memo FROM plans p JOIN menus m ON m.id = p.menuId
         WHERE p.isDeleted = 0 AND p.date BETWEEN :from AND :to ORDER BY p.date, p.slot, p.ord""")
     fun observeCards(from: String, to: String): Flow<List<PlanCard>>
 
