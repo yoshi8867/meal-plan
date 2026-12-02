@@ -1,0 +1,60 @@
+package com.yoshi0311.mealplan.data
+
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+/** 메뉴 pool. 식당·요리 구분 없이 한 테이블, 외식/집밥은 플래그. 동기화 컬럼은 ledger와 같은 꼴 */
+@Entity(tableName = "menus", indices = [Index("name")])
+data class Menu(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val name: String,
+    val isOut: Boolean,
+    val serverId: String? = null,
+    val syncStatus: String = SyncStatus.PENDING,
+    val localUpdatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+)
+
+object Slot {
+    const val LUNCH = "LUNCH"
+    const val DINNER = "DINNER"
+}
+
+/** 어느 날 어느 끼니에 꽂힌 카드. 같은 (date, slot) 안에서 ord 순 */
+@Entity(
+    tableName = "plans",
+    foreignKeys = [ForeignKey(entity = Menu::class, parentColumns = ["id"], childColumns = ["menuId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("date"), Index("menuId")],
+)
+data class Plan(
+    @PrimaryKey(autoGenerate = true) val id: Int = 0,
+    val date: String,          // yyyy-MM-dd
+    val slot: String,          // Slot.LUNCH | Slot.DINNER
+    val menuId: Int,
+    val ord: Int = 0,
+    val serverId: String? = null,
+    val syncStatus: String = SyncStatus.PENDING,
+    val localUpdatedAt: Long = System.currentTimeMillis(),
+    val isDeleted: Boolean = false,
+)
+
+object SyncStatus {
+    const val PENDING = "PENDING"
+    const val SYNCED = "SYNCED"
+}
+
+/** 화면용: 카드 + 메뉴 이름·외식 여부 */
+data class PlanCard(
+    val id: Int,
+    val date: String,
+    val slot: String,
+    val ord: Int,
+    val menuId: Int,
+    val name: String,
+    val isOut: Boolean,
+)
+
+/** 메뉴별 집계: 오늘 이전 카드 수와 마지막 날 */
+data class MenuStat(val menuId: Int, val count: Int, val lastDate: String?)
