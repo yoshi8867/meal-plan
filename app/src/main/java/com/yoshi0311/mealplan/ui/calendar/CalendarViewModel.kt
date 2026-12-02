@@ -1,14 +1,21 @@
 package com.yoshi0311.mealplan.ui.calendar
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.yoshi0311.mealplan.data.AppSettings
 import com.yoshi0311.mealplan.data.MealRepository
+import com.yoshi0311.mealplan.data.Menu
+import com.yoshi0311.mealplan.data.MenuStat
 import com.yoshi0311.mealplan.data.PlanCard
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -19,7 +26,7 @@ const val WEEKS_BACK = 52
 const val WEEKS_FWD = 52
 
 @HiltViewModel
-class CalendarViewModel @Inject constructor(private val repo: MealRepository) : ViewModel() {
+class CalendarViewModel @Inject constructor(private val repo: MealRepository, private val settings: AppSettings) : ViewModel() {
     val today: LocalDate = LocalDate.now()
     val thisMonday: LocalDate = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 
@@ -30,4 +37,38 @@ class CalendarViewModel @Inject constructor(private val repo: MealRepository) : 
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
     fun weekStart(page: Int): LocalDate = thisMonday.plusWeeks((page - WEEKS_BACK).toLong())
+
+    // ── 바텀시트 상태 ──
+    var openDate by mutableStateOf<LocalDate?>(null); private set
+    var query by mutableStateOf(""); private set
+    var isOut by mutableStateOf(true); private set
+    var editing by mutableStateOf<PlanCard?>(null); private set
+    var hits by mutableStateOf<List<Menu>>(emptyList()); private set
+    var stats by mutableStateOf<Map<Int, MenuStat>>(emptyMap()); private set
+
+    fun open(date: LocalDate) { openDate = date; query = ""; editing = null; hits = emptyList(); refreshStats() }
+    fun close() { openDate = null }
+
+    fun onQuery(q: String) {
+        query = q
+        viewModelScope.launch { hits = if (q.isBlank()) emptyList() else repo.search(q.trim()) }
+    }
+    fun chooseOut(v: Boolean) { isOut = v }
+    fun pick(m: Menu) { query = m.name; isOut = m.isOut; hits = emptyList() }
+    fun startEdit(c: PlanCard) { editing = c; query = c.name; isOut = c.isOut; hits = emptyList() }
+    fun cancelEdit() { editing = null; query = ""; hits = emptyList() }
+
+    /** 추가(맨 끝 또는 빈 칸 먼저) 또는 수정 저장 */
+    fun submit() {
+        val d = openDate ?: return
+        val n = query.trim(); if (n.isEmpty()) return
+        val e = editing
+        viewModelScope.launch {
+            if (e != null) repo.editCard(e.id, n, isOut) else repo.addCard(d, n, isOut, settings.fillEmptyFirst)
+            cancelEdit(); refreshStats()
+        }
+    }
+    fun deleteEditing() { val e = editing ?: return; viewModelScope.launch { repo.deleteCard(e.id) }; cancelEdit() }
+
+    private fun refreshStats() { viewModelScope.launch { stats = repo.statsNow().associateBy { it.menuId } } }
 }

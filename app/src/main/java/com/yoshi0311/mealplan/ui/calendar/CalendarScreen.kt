@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yoshi0311.mealplan.R
 import com.yoshi0311.mealplan.data.PlanCard
 import com.yoshi0311.mealplan.data.Slot
+import com.yoshi0311.mealplan.ui.day.DaySheet
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -52,8 +53,10 @@ private val HalfPage = object : PageSize {
 }
 
 @Composable
-fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), onDayClick: (LocalDate) -> Unit = {}) {
+fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
     val cards by vm.cards.collectAsStateWithLifecycle()
+    val onDayClick: (LocalDate) -> Unit = vm::open
+    vm.openDate?.let { d -> DaySheet(d, cards[d.toString()].orEmpty(), vm) }
     val pager = rememberPagerState(initialPage = WEEKS_BACK) { WEEKS_BACK + WEEKS_FWD + 1 }
     val scope = rememberCoroutineScope()
     val monthOf = vm.weekStart(pager.currentPage).plusDays(3)

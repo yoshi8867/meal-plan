@@ -1,0 +1,153 @@
+package com.yoshi0311.mealplan.ui.day
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.yoshi0311.mealplan.data.Menu
+import com.yoshi0311.mealplan.data.MenuStat
+import com.yoshi0311.mealplan.data.PlanCard
+import com.yoshi0311.mealplan.data.Slot
+import com.yoshi0311.mealplan.ui.calendar.CalendarViewModel
+import com.yoshi0311.mealplan.ui.theme.LocalMealColors
+import java.time.LocalDate
+
+private val DAY_NAMES = listOf("월", "화", "수", "목", "금", "토", "일")
+
+/** 그날 점심/저녁 칸 + 자동완성 띠 + 입력 행. 키보드가 올라와도 짧게 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarViewModel) {
+    val mc = LocalMealColors.current
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+
+    ModalBottomSheet(onDismissRequest = vm::close, sheetState = sheet) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}.${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+            for (slot in listOf(Slot.LUNCH, Slot.DINNER)) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(mc.cell).padding(6.dp).defaultMinSize(minHeight = 40.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(if (slot == Slot.LUNCH) "점심" else "저녁", fontSize = 10.5.sp, color = mc.mute, modifier = Modifier.padding(horizontal = 4.dp))
+                    cards[slot].orEmpty().forEach { c ->
+                        val editing = vm.editing?.id == c.id
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(mc.card)
+                                .then(if (editing) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)) else Modifier)
+                                .clickable { if (editing) vm.cancelEdit() else vm.startEdit(c) }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.width(14.dp).height(10.dp).border(2.dp, mc.line)) // 손잡이 모양 (ROADMAP 6에서 드래그)
+                            Spacer(Modifier.width(8.dp))
+                            Text(c.name, fontSize = 14.sp, color = if (c.isOut) mc.out else mc.home)
+                        }
+                    }
+                }
+            }
+
+            Strip(vm)
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = vm.query, onValueChange = vm::onQuery, singleLine = true,
+                    placeholder = { Text("메뉴 또는 식당") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { vm.submit() }),
+                    modifier = Modifier.weight(1f).focusRequester(focus),
+                )
+                Seg(vm.isOut, vm::chooseOut)
+                Button(onClick = vm::submit, enabled = vm.query.isNotBlank()) { Text(if (vm.editing != null) "저장" else "추가") }
+            }
+        }
+    }
+}
+
+/** 외식 | 집밥 */
+@Composable
+private fun Seg(isOut: Boolean, onChange: (Boolean) -> Unit) {
+    val mc = LocalMealColors.current
+    Row(Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, mc.line, RoundedCornerShape(10.dp))) {
+        for ((v, label, color) in listOf(Triple(true, "외식", mc.out), Triple(false, "집밥", mc.home))) {
+            val on = isOut == v
+            Text(label, fontSize = 12.5.sp, color = if (on) Color.White else mc.mute, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
+                modifier = Modifier.background(if (on) color else Color.Transparent).clickable { onChange(v) }.padding(horizontal = 9.dp, vertical = 9.dp))
+        }
+    }
+}
+
+/** 한 줄 띠: 수정 중이면 삭제·취소, 입력 중이면 자동완성, 비었으면 제안(ROADMAP 8) */
+@Composable
+private fun Strip(vm: CalendarViewModel) {
+    val mc = LocalMealColors.current
+    LazyRow(Modifier.fillMaxWidth().height(34.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (vm.editing != null) {
+            item { Chip("삭제", color = mc.out) { vm.deleteEditing() } }
+            item { Chip("수정 취소") { vm.cancelEdit() } }
+        } else if (vm.query.isNotBlank()) {
+            items(vm.hits, key = { it.id }) { m -> MenuChip(m, vm.stats[m.id]) { vm.pick(m) } }
+            if (vm.hits.none { it.name.equals(vm.query.trim(), ignoreCase = true) }) item { Chip("+ \"${vm.query.trim()}\" 새로 등록") { vm.submit() } }
+        }
+    }
+}
+
+@Composable
+private fun Chip(text: String, color: Color = LocalMealColors.current.mute.copy(alpha = 0f), onClick: () -> Unit) {
+    val mc = LocalMealColors.current
+    val border = if (color.alpha == 0f) mc.line else color
+    Text(text, fontSize = 12.5.sp, color = if (color.alpha == 0f) MaterialTheme.colorScheme.onSurface else color,
+        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(mc.cell).border(1.dp, border, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp))
+}
+
+@Composable
+private fun MenuChip(m: Menu, stat: MenuStat?, onClick: () -> Unit) {
+    val mc = LocalMealColors.current
+    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(mc.cell).border(1.dp, mc.line, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(m.name, fontSize = 12.5.sp, color = if (m.isOut) mc.out else mc.home)
+        val info = buildString {
+            append(if (m.isOut) "외식" else "집밥")
+            if (stat != null && stat.lastDate != null) { val d = LocalDate.parse(stat.lastDate); append(" · ${d.monthValue}.${d.dayOfMonth} · ${stat.count}회") }
+        }
+        Text(info, fontSize = 10.5.sp, color = mc.mute)
+    }
+}

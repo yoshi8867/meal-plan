@@ -20,14 +20,14 @@
 - [~] 1. architecture-templates `base` clone + `customizer.sh com.yoshi0311.mealplan Menu MealPlan`. 검증된 버전 조합(AGP 9.0.1 · Kotlin 2.3.10 · KSP 2.3.6 · Gradle 9.3.1 · BOM 2026.02.00 · compileSdk 36) + aliyun 미러로 교체, CLI 빌드 성공. GitHub `yoshi8867/meal-plan` 생성·push. 폰에 템플릿 앱 설치 확인
 
 ### 데이터
-- [ ] 2. Room: `Menu`, `Plan` 엔티티(동기화 컬럼 포함) + `MenuDao`/`PlanDao` + `AppDatabase` + Hilt 모듈. 템플릿의 Menu 예제 코드 제거. 빈 앱 실행 확인
+- [~] 2. Room: `Menu`, `Plan` 엔티티(동기화 컬럼 포함) + `MenuDao`/`PlanDao` + `AppDatabase` + Hilt 모듈. 템플릿의 Menu 예제 코드 제거. 빈 앱 실행 확인
 
 ### 메인 격자
-- [ ] 3. CalendarScreen: `VerticalPager`(페이지 높이 절반) 주 단위 스냅, 페이지마다 주 라벨 + 7칸 헤더 + 점심 7칸 + 저녁 7칸. 오늘 강조·지난 날 흐림, 상단 "오늘" 버튼. 카드 렌더(이름만, 외식/집밥 글자색, 두 줄 말줄임). 하단 탭 4개 뼈대(달력·메뉴·통계·설정, 나머지는 placeholder)
+- [~] 3. CalendarScreen: `VerticalPager`(페이지 높이 절반) 주 단위 스냅, 페이지마다 주 라벨 + 7칸 헤더 + 점심 7칸 + 저녁 7칸. 오늘 강조·지난 날 흐림, 상단 "오늘" 버튼. 카드 렌더(이름만, 외식/집밥 글자색, 두 줄 말줄임). 하단 탭 4개 뼈대(달력·메뉴·통계·설정, 나머지는 placeholder)
 
 ### 입력 시트
-- [ ] 4. DaySheet: 칸 탭 → `ModalBottomSheet`. 위에 그날 점심/저녁 칸, 아래에 입력창 · 외식/집밥 토글 · 추가. 추가 = menus upsert + plans insert(맨 끝 규칙). 키보드 올라온 상태에서 시트가 가려지지 않는지 확인
-- [ ] 5. 자동완성 띠: 입력 글자 포함 메뉴 칩(외식/집밥 · 마지막 먹은 날 · 횟수), "새로 등록" 칩, 칩 선택 시 외식/집밥 자동 세팅
+- [~] 4. DaySheet: 칸 탭 → `ModalBottomSheet`. 위에 그날 점심/저녁 칸, 아래에 입력창 · 외식/집밥 토글 · 추가. 추가 = menus upsert + plans insert(맨 끝 규칙). 키보드 올라온 상태에서 시트가 가려지지 않는지 확인
+- [~] 5. 자동완성 띠: 입력 글자 포함 메뉴 칩(외식/집밥 · 마지막 먹은 날 · 횟수), "새로 등록" 칩, 칩 선택 시 외식/집밥 자동 세팅
 - [ ] 6. 시트 안 수정: 카드 탭 → 입력창에 이름, 저장/삭제/수정 취소 칩. 롱탭 드래그로 점심↔저녁 이동·순서 변경(삽입 위치선)
 
 ### 옮기기
