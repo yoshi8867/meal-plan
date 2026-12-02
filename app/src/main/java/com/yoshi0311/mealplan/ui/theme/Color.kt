@@ -1,27 +1,27 @@
-/*
- * Copyright (C) 2022 The Android Open Source Project
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
-
 package com.yoshi0311.mealplan.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// 시안 토큰 그대로. 라이트/다크 한 쌍씩
+val GreenLight = Color(0xFF3D6B3A)
+val GreenDark = Color(0xFF8FC78A)
+val TodayLight = Color(0xFFE8F0E3)
+val TodayDark = Color(0xFF26332A)
+val CellLight = Color(0xFFF6F4EF)
+val CellDark = Color(0xFF1C1E1A)
+val CardLight = Color(0xFFFFFFFF)
+val CardDark = Color(0xFF22241F)
+val BgLight = Color(0xFFFFFFFF)
+val BgDark = Color(0xFF17181A)
+val FgLight = Color(0xFF1D1C19)
+val FgDark = Color(0xFFEBE9E3)
+val MuteLight = Color(0xFF7A766C)
+val MuteDark = Color(0xFF9A978E)
+val LineLight = Color(0xFFDCD8CF)
+val LineDark = Color(0xFF33352F)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+/** 외식·집밥 글자색 */
+val OutLight = Color(0xFFB85C2A)
+val OutDark = Color(0xFFE4925E)
+val HomeLight = Color(0xFF4A7D9A)
+val HomeDark = Color(0xFF7FB3D1)
