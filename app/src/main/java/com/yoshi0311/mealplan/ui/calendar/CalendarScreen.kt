@@ -88,7 +88,7 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
             }
         }
         ExtendedFloatingActionButton(
-            onClick = { vm.open(vm.today) },
+            onClick = vm::openAndPick,
             icon = { Icon(painterResource(R.drawable.ic_casino), contentDescription = null) },
             text = { Text("뭐 먹지?") },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),

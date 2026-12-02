@@ -61,6 +61,7 @@ import com.yoshi0311.mealplan.ui.calendar.InsertLine
 import com.yoshi0311.mealplan.ui.calendar.dragCard
 import com.yoshi0311.mealplan.ui.calendar.dropCell
 import com.yoshi0311.mealplan.ui.calendar.slotName
+import com.yoshi0311.mealplan.ui.common.OutSeg
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
 import java.time.LocalDate
 
@@ -93,7 +94,7 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
                         keyboardActions = KeyboardActions(onDone = { vm.submit() }),
                         modifier = Modifier.weight(1f).focusRequester(focus),
                     )
-                    Seg(vm.isOut, vm::chooseOut)
+                    OutSeg(vm.isOut, vm::chooseOut)
                     Button(onClick = vm::submit, enabled = vm.query.isNotBlank()) { Text(if (vm.editing != null) "저장" else "추가") }
                 }
             }
@@ -146,19 +147,6 @@ private fun CardRow(c: PlanCard, editing: Boolean, modifier: Modifier, onClick: 
     }
 }
 
-/** 외식 | 집밥 */
-@Composable
-private fun Seg(isOut: Boolean, onChange: (Boolean) -> Unit) {
-    val mc = LocalMealColors.current
-    Row(Modifier.clip(RoundedCornerShape(10.dp)).border(1.dp, mc.line, RoundedCornerShape(10.dp))) {
-        for ((v, label, color) in listOf(Triple(true, "외식", mc.out), Triple(false, "집밥", mc.home))) {
-            val on = isOut == v
-            Text(label, fontSize = 12.5.sp, color = if (on) Color.White else mc.mute, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal,
-                modifier = Modifier.background(if (on) color else Color.Transparent).clickable { onChange(v) }.padding(horizontal = 9.dp, vertical = 9.dp))
-        }
-    }
-}
-
 /** 한 줄 띠: 수정 중이면 삭제·취소, 입력 중이면 자동완성, 비었으면 제안(ROADMAP 8) */
 @Composable
 private fun Strip(vm: CalendarViewModel) {
@@ -170,6 +158,12 @@ private fun Strip(vm: CalendarViewModel) {
         } else if (vm.query.isNotBlank()) {
             items(vm.hits, key = { it.id }) { m -> MenuChip(m, vm.stats[m.id]) { vm.pick(m) } }
             if (vm.hits.none { it.name.equals(vm.query.trim(), ignoreCase = true) }) item { Chip("+ \"${vm.query.trim()}\" 새로 등록") { vm.submit() } }
+        } else {
+            item { Chip("하나 뽑기", color = MaterialTheme.colorScheme.primary) { vm.pickRandom() } }
+            item { Chip("2주 안 먹은 것", color = if (vm.showOld) MaterialTheme.colorScheme.primary else null) { vm.showOldMenus() } }
+            item { Chip("외식만", color = if (vm.filter == true) mc.out else null) { vm.toggleFilter(true) } }
+            item { Chip("집밥만", color = if (vm.filter == false) mc.home else null) { vm.toggleFilter(false) } }
+            if (vm.showOld) items(vm.hits, key = { it.id }) { m -> MenuChip(m, vm.stats[m.id]) { vm.pick(m) } }
         }
     }
 }

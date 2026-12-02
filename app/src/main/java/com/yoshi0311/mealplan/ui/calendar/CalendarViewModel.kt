@@ -15,6 +15,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -74,17 +75,33 @@ class CalendarViewModel @Inject constructor(private val repo: MealRepository, pr
     var hits by mutableStateOf<List<Menu>>(emptyList()); private set
     var stats by mutableStateOf<Map<Int, MenuStat>>(emptyMap()); private set
 
-    fun open(date: LocalDate) { openDate = date; query = ""; editing = null; hits = emptyList(); refreshStats() }
+    /** 제안 필터: null 전체, true 외식만, false 집밥만. showOld = 띠에 "2주 안 먹은 것" 목록 표시 중 */
+    var filter by mutableStateOf<Boolean?>(null); private set
+    var showOld by mutableStateOf(false); private set
+
+    fun open(date: LocalDate) { openDate = date; query = ""; editing = null; hits = emptyList(); showOld = false; refreshStats() }
+    /** FAB "뭐 먹지?": 오늘 시트 + 하나 뽑기 */
+    fun openAndPick() { open(today); pickRandom() }
+
+    fun toggleFilter(out: Boolean) { filter = if (filter == out) null else out; if (showOld) showOldMenus() }
+    private suspend fun oldMenus(): List<Menu> {
+        val st = repo.statsNow().associateBy { it.menuId }
+        val all = repo.menus().first().filter { filter == null || it.isOut == filter }
+        val old = all.filter { m -> st[m.id]?.lastDate?.let { LocalDate.parse(it) <= today.minusDays(14) } ?: true }
+        return old.ifEmpty { all }
+    }
+    fun pickRandom() { viewModelScope.launch { oldMenus().randomOrNull()?.let { pick(it) } } }
+    fun showOldMenus() { viewModelScope.launch { hits = oldMenus(); showOld = true } }
     fun close() { openDate = null; sheetDrag.cancel() }
 
     fun onQuery(q: String) {
-        query = q
+        query = q; showOld = false
         viewModelScope.launch { hits = if (q.isBlank()) emptyList() else repo.search(q.trim()) }
     }
     fun chooseOut(v: Boolean) { isOut = v }
-    fun pick(m: Menu) { query = m.name; isOut = m.isOut; hits = emptyList() }
+    fun pick(m: Menu) { query = m.name; isOut = m.isOut; hits = emptyList(); showOld = false }
     fun startEdit(c: PlanCard) { editing = c; query = c.name; isOut = c.isOut; hits = emptyList() }
-    fun cancelEdit() { editing = null; query = ""; hits = emptyList() }
+    fun cancelEdit() { editing = null; query = ""; hits = emptyList(); showOld = false }
 
     /** 추가(맨 끝 또는 빈 칸 먼저) 또는 수정 저장 */
     fun submit() {
