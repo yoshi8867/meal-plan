@@ -41,8 +41,9 @@
 - [~] 10. StatsScreen: 월 선택, 외식/집밥 횟수, 메뉴별 횟수 TOP 10. 오늘 이전 카드만 집계
 
 ### 동기화
-- [ ] 11. 서버(together-ledger-server 레포): `menus`/`plans` 테이블 `CREATE TABLE IF NOT EXISTS` 시작 시 실행, `routes/meal.js`(`/meal/push`, `/meal/pull`) 추가, Render 배포 후 `/health`와 curl로 push/pull 확인
-- [ ] 12. 앱 동기화: ledger의 `SyncApiService`/`SyncManager`/`SyncSettingsRepository` 이식(menus → plans 순). SettingsScreen에 계정 등록/로그인·지금 동기화·마지막 동기화. 트리거: 앱 시작·ON_RESUME·쓰기 후 3초 디바운스. 두 폰에서 양방향 확인
+- [~] 11. 서버(together-ledger-server 레포): `meal_menus`/`meal_plans` 테이블(ledger 테이블과 구분하려고 `meal_` 접두어) 시작 시 `CREATE TABLE IF NOT EXISTS`, `routes/meal.js`(`/meal/push`, `/meal/pull`). 주고받는 모양은 `docs/sync-api.md`가 기준. pull 커서는 서버가 받은 시각 기준(ledger의 `/sync`와 다른 점). Render 배포 후 `/health`·`/meal/pull` 확인
+- [ ] 12. 앱 동기화 엔진: ledger의 `SyncApiService`/`SyncManager`/`SyncSettingsRepository` 이식. `docs/sync-api.md`대로 push → pull, 받은 메뉴는 serverId → 같은 이름 순으로 붙이기. 트리거: 앱 시작·ON_RESUME·쓰기 후 3초 디바운스. 두 폰에서 양방향 확인
+- [ ] 12-1. 로그인 화면들: 계정은 **ledger에서 쓰는 계정을 그대로** 쓴다(부부 둘만 쓰므로 식단 전용 가입은 필요 없음). 로그인 전에는 동기화만 꺼진 채 로컬로 쓸 수 있게 할지, ledger처럼 로그인해야만 쓸 수 있게 할지 정할 것. 필요한 화면: 로그인(syncId·비밀번호·서버 주소), 설정의 계정 영역(로그인된 계정·지금 동기화·마지막 동기화 시각·로그아웃), 토큰 만료(30일) 시 다시 로그인 안내. 기존 로컬 데이터가 있는 폰이 로그인할 때 올려 합칠지 물을지도 정할 것
 
 ### 마무리
 - [~] 13. 앱 이름·아이콘, 빈 상태 문구, 설정의 "빈 칸 먼저 채우기" 토글(완료), 지난 주/다음 주/N월 N주 라벨 점검
