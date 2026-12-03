@@ -218,8 +218,8 @@ private fun Strip(vm: CalendarViewModel) {
             items(vm.hits, key = { it.id }) { m -> MenuChip(m, vm.stats[m.id], vm.picked?.id == m.id) { vm.pick(m) } }
             if (vm.hits.none { it.name.equals(vm.query.trim(), ignoreCase = true) }) item { Chip("+ \"${vm.query.trim()}\" 새로 등록") { vm.submit() } }
         } else {
-            item { Chip(if (vm.rolled) "다시 뽑기" else "하나 뽑기", color = MaterialTheme.colorScheme.primary) { vm.pickRandom() } }
-            item { Chip("2주 안 먹은 것", color = if (vm.showOld) MaterialTheme.colorScheme.primary else null) { vm.showOldMenus() } }
+            item { Chip("랜덤", color = MaterialTheme.colorScheme.primary) { vm.pickRandom() } }
+            item { Chip("2주↑", color = if (vm.showOld) MaterialTheme.colorScheme.primary else null) { vm.showOldMenus() } }
             item { Chip("외식만", color = if (vm.filter == true) mc.out else null) { vm.toggleFilter(true) } }
             item { Chip("집밥만", color = if (vm.filter == false) mc.home else null) { vm.toggleFilter(false) } }
             if (vm.showOld) items(vm.hits, key = { it.id }) { m -> MenuChip(m, vm.stats[m.id], vm.picked?.id == m.id) { vm.pick(m) } }

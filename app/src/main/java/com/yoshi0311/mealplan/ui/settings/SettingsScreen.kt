@@ -69,6 +69,13 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
             }
             Switch(checked = fill, onCheckedChange = { fill = it; vm.settings.fillEmptyFirst = it })
         }
+        Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("카드에 메모 보이기", fontSize = 15.sp)
+                Text("켜면 메뉴 이름 아래에 메모가 보입니다. 끄면 말풍선 표시만", fontSize = 12.sp, color = mc.mute)
+            }
+            Switch(checked = vm.settings.showMemo, onCheckedChange = { vm.settings.showMemo = it })
+        }
         SyncSection(vm)
     }
 }

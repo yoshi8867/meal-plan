@@ -95,6 +95,7 @@ class CalendarViewModel @Inject constructor(
     var targetSlot by mutableStateOf<String?>(null); private set
     /** 카드 메모 (메뉴가 아니라 이 카드에 귀속) */
     var memo by mutableStateOf(""); private set
+    val showMemo get() = settings.showMemo
     var memoOpen by mutableStateOf(false); private set
     fun onMemo(s: String) { memo = s }
     fun toggleMemo() { memoOpen = !memoOpen }
