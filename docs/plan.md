@@ -10,12 +10,12 @@
 | DB | Room 2.8.4 (암호화 없음) |
 | DI | Hilt 2.59.2 |
 | 내비게이션 | Navigation3 1.0.1, 하단 탭 4개 |
-| HTTP | Retrofit + Gson (ledger와 동일) |
-| 설정 저장 | DataStore Preferences (ledger `SyncSettingsRepository` 이식) |
+| HTTP | Retrofit + Gson |
+| 설정 저장 | DataStore Preferences |
 | 빌드 | AGP 9.0.1, Gradle 9.3.1, KSP 2.3.6, compileSdk 36. `google()` 대신 aliyun 미러 (이 PC는 dl.google.com 차단) |
 | 패키지명 | `com.yoshi0311.mealplan` |
 | 앱 표시 이름 | 식단 (미정) |
-| 서버 | together-ledger-server (Express + Neon PostgreSQL, Render). 별도 레포 `yoshi8867/together-ledger-server` |
+| 서버 | shared-ledger 레포의 `server/` (Express + Neon PostgreSQL, Render `shared-ledger-api`). 로그인은 그 서버의 네이버 OAuth |
 
 ---
 
@@ -92,10 +92,10 @@ CREATE TABLE IF NOT EXISTS plans (
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| POST | `/meal/push` | body `{menus:[...], plans:[...]}`. 항목마다 `{localId, serverId, ..., localUpdatedAt, isDeleted}`. 응답 `{syncedAt, menus:[{localId, serverId, status, serverData?}], plans:[...]}`. status = created / updated / conflict_server_wins. 서버 `updated_at`이 더 크면 서버 승 |
-| GET | `/meal/pull?since=` | `updated_at > since` 인 menus·plans 전부 |
+| POST | `/api/meal/:ledgerId/push` | `docs/sync-api.md` 참고 |
+| GET | `/api/meal/:ledgerId/pull?since=` | `docs/sync-api.md` 참고 |
 
-`sync.js`를 복사해 테이블·컬럼만 바꾼 `meal.js`. menus 먼저 처리해 plans의 `menuServerId`를 채운다(ledger의 categories → transactions와 동일).
+서버 구현은 shared-ledger 레포 `server/routes/meal.js`. menus 먼저 처리해 plans의 `menuServerId`를 채운다.
 
 ---
 
@@ -112,8 +112,8 @@ CREATE TABLE IF NOT EXISTS plans (
 - 시트: 같은 로직, 대상은 두 칸.
 - 드래그 중 VerticalPager `userScrollEnabled = false`.
 
-### 4.3 동기화 (ledger 이식)
-- `SyncApiService`(Retrofit) · `SyncManager` · `SyncSettingsRepository`를 ledger에서 복사, 모델만 menus/plans로.
+### 4.3 동기화
+- `SyncApiService`(Retrofit) · `SyncManager` · `SyncSettingsRepository`. 모양은 `docs/sync-api.md`, 토큰 갱신·네이버 로그인은 shared-ledger 앱 코드 참고.
 - 순서: PENDING menus push → serverId 매핑 → PENDING plans push → pull(since lastSyncedAt) → 로컬 upsert(serverId 기준) → lastSyncedAt 저장.
 - 트리거: 앱 시작, ON_RESUME, 쓰기 후 디바운스, 설정의 "지금 동기화".
 

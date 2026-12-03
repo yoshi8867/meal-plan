@@ -8,7 +8,7 @@
 - "맛이차이나를 몇 번 갔나", "이번 달 외식이 몇 번인가" 같은 집계가 어렵다.
 - 뭘 먹을지 고민할 때 후보를 떠올리는 게 힘들다.
 
-두 사람이 **공용**으로 쓰며, 기존 together-ledger의 Render 서버와 동기화 방식을 그대로 쓴다.
+두 사람이 **공용**으로 쓰며, 가계부 앱 **shared-ledger**(네이버 로그인으로 쓰는 것)의 Render 서버에 얹혀 동기화한다. (together-ledger는 옛 가계부로, 다른 앱·다른 서버다)
 
 ## 2. 용어
 
@@ -60,8 +60,8 @@
 - "먹었다" 체크는 없다. **오늘 이전 날짜의 카드 = 먹은 것**으로 센다. 안 먹었으면 옮기거나 지운다.
 
 ### 3.7 공용·동기화
-- together-ledger-server(Render + Neon)에 `menus`, `plans` 테이블과 `/meal/push`, `/meal/pull` 라우트를 추가한다. 계정(sync_id/password), 기기 등록, JWT는 ledger 것 그대로.
-- 앱은 ledger의 PENDING → push → pull 흐름을 그대로 쓴다. 충돌은 서버 승.
+- shared-ledger 서버(레포 안 `server/`, Render + Neon)에 `meal_menus`, `meal_plans` 테이블과 `/api/meal/:ledgerId/push`, `/pull` 라우트를 둔다. 계정·로그인(네이버)·장부 공유는 가계부 것 그대로이고, 식단은 장부에 딸린다. 자세한 것은 `docs/sync-api.md`.
+- 앱은 PENDING → push → pull 흐름을 쓴다. 충돌은 서버 승.
 - 로컬 쓰기는 즉시 반영하고 PENDING으로 표시, 앱 시작·포그라운드 복귀·쓰기 직후(디바운스) 자동 동기화. 설정 화면에서 수동 동기화·계정 연결.
 
 ## 4. 비기능
