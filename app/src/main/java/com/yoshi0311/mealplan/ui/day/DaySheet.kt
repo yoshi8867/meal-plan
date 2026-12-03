@@ -253,11 +253,11 @@ private fun MenuChip(m: Menu, stat: MenuStat?, selected: Boolean, onClick: () ->
     Box(Modifier.height(CHIP_H).clip(RoundedCornerShape(14.dp)).background(mc.cell).border(if (selected) 1.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else mc.line, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(m.name, fontSize = 12.5.sp, lineHeight = 16.sp, color = if (m.isOut) mc.out else mc.home, modifier = Modifier.alignByBaseline())
-        val info = buildString {
-            append(if (m.isOut) "외식" else "집밥")
-            if (stat != null && stat.lastDate != null) { val d = LocalDate.parse(stat.lastDate); append(" · ${d.monthValue}.${d.dayOfMonth} · ${stat.count}회") }
+        // 외식/집밥은 이름 색으로 구별. 먹은 적 있으면 마지막 날짜·횟수만
+        if (stat != null && stat.lastDate != null) {
+            val d = LocalDate.parse(stat.lastDate)
+            Text("${d.monthValue}/${d.dayOfMonth} · ${stat.count}회", fontSize = 10.5.sp, lineHeight = 16.sp, color = mc.mute, modifier = Modifier.alignByBaseline())
         }
-        Text(info, fontSize = 10.5.sp, lineHeight = 16.sp, color = mc.mute, modifier = Modifier.alignByBaseline())
       }
     }
 }
