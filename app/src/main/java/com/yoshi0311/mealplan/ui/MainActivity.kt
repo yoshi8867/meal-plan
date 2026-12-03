@@ -26,10 +26,20 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import com.yoshi0311.mealplan.data.sync.SyncManager
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    @Inject lateinit var sync: SyncManager
+
+    /** 앱을 켜거나 다시 돌아올 때마다 한 번 맞춘다 */
+    override fun onResume() {
+        super.onResume()
+        sync.requestSync(0)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(

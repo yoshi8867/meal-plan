@@ -1,15 +1,17 @@
 package com.yoshi0311.mealplan.data
 
+import com.yoshi0311.mealplan.data.sync.SyncManager
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** 카드·메뉴 쓰기는 전부 여기로. 쓰기마다 PENDING 표시 → 동기화가 나중에 가져감 */
+/** 카드·메뉴 쓰기는 전부 여기로. 쓰기마다 PENDING 표시 + sync.requestSync() → 잠시 뒤 동기화가 가져감 */
 @Singleton
 class MealRepository @Inject constructor(
     private val menuDao: MenuDao,
     private val planDao: PlanDao,
+    private val sync: SyncManager,
 ) {
     fun cards(from: LocalDate, to: LocalDate): Flow<List<PlanCard>> = planDao.observeCards(from.toString(), to.toString())
     fun menus(): Flow<List<Menu>> = menuDao.observeAll()
@@ -30,10 +32,11 @@ class MealRepository @Inject constructor(
         if (found != null) {
             if (!setDefault || found.isOut == isOut) return found
             menuDao.update(found.copy(isOut = isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+            sync.requestSync()
             return found.copy(isOut = isOut)
         }
         val m = Menu(name = n, isOut = isOut)
-        return m.copy(id = menuDao.insert(m).toInt())
+        return m.copy(id = menuDao.insert(m).toInt()).also { sync.requestSync() }
     }
 
     /** isOut = 메뉴 기본값도 같이 바꿀 때만(메뉴 탭). null이면 기본값은 건드리지 않는다 */
@@ -46,14 +49,17 @@ class MealRepository @Inject constructor(
             planDao.updateAll(planDao.byMenu(id).map { it.copy(menuId = same.id, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()) })
             if (isOut != null && isOut != same.isOut) menuDao.update(same.copy(isOut = isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
             menuDao.update(m.copy(isDeleted = true, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+            sync.requestSync()
             return
         }
         menuDao.update(m.copy(name = n, isOut = isOut ?: m.isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+        sync.requestSync()
     }
 
     suspend fun deleteMenu(id: Int) {
         val m = menuDao.byId(id) ?: return
         menuDao.update(m.copy(isDeleted = true, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+        sync.requestSync()
     }
 
     /** 카드 추가. fillEmptyFirst면 점심 비었을 때 점심, 아니면 저녁 끝 */
@@ -63,7 +69,7 @@ class MealRepository @Inject constructor(
         val slot = slotOverride ?: if (fillEmptyFirst && planDao.slotList(d, Slot.LUNCH).isEmpty()) Slot.LUNCH else Slot.DINNER
         val ord = planDao.slotList(d, slot).size
         val p = Plan(date = d, slot = slot, menuId = menu.id, ord = ord, memo = memo?.trim()?.ifEmpty { null }, isOut = isOut)
-        return p.copy(id = planDao.insert(p).toInt())
+        return p.copy(id = planDao.insert(p).toInt()).also { sync.requestSync() }
     }
 
     /** 카드를 (date, slot)의 index 자리로. 같은 칸 안 재배치 포함 */
@@ -78,6 +84,7 @@ class MealRepository @Inject constructor(
         from.forEachIndexed { i, x -> if (x.ord != i) changed += x.copy(ord = i, syncStatus = SyncStatus.PENDING, localUpdatedAt = t) }
         to.forEachIndexed { i, x -> changed += x.copy(date = d, slot = slot, ord = i, syncStatus = SyncStatus.PENDING, localUpdatedAt = t) }
         planDao.updateAll(changed)
+        sync.requestSync()
     }
 
     suspend fun editCard(id: Int, name: String, isOut: Boolean, memo: String? = null) {
@@ -91,13 +98,16 @@ class MealRepository @Inject constructor(
             else upsertMenu(n, isOut)
         val m = memo?.trim()?.ifEmpty { null }
         if (menu.id != p.menuId || m != p.memo || isOut != p.isOut) planDao.update(p.copy(menuId = menu.id, memo = m, isOut = isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+        sync.requestSync()
     }
 
     suspend fun deleteCard(id: Int) {
         val p = planDao.byId(id) ?: return
         planDao.update(p.copy(isDeleted = true, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
         // 뒤 카드 ord 당기기
-        planDao.slotList(p.date, p.slot).forEachIndexed { i, x -> if (x.ord != i) planDao.update(x.copy(ord = i)) }
+        val t = now()
+        planDao.slotList(p.date, p.slot).forEachIndexed { i, x -> if (x.ord != i) planDao.update(x.copy(ord = i, syncStatus = SyncStatus.PENDING, localUpdatedAt = t)) }
+        sync.requestSync()
     }
 
     /** 되돌리기용 스냅샷: 카드 하나의 위치 */

@@ -41,9 +41,8 @@
 - [~] 10. StatsScreen: 월 선택, 외식/집밥 횟수, 메뉴별 횟수 TOP 10. 오늘 이전 카드만 집계
 
 ### 동기화
-- [~] 11. 서버: **shared-ledger 레포의 `server/`**(네이버 로그인으로 쓰는 가계부, `shared-ledger-api.onrender.com`)에 `meal_menus`/`meal_plans` 테이블(가계부 테이블과 구분하려고 `meal_` 접두어, 시작 시 `CREATE TABLE IF NOT EXISTS`)과 `routes/meal.js`(`/api/meal/:ledgerId/push`, `/pull`). 식단은 장부에 딸리고 권한은 장부 권한 그대로. 주고받는 모양은 `docs/sync-api.md`가 기준. ※ 처음 문서가 가리키던 together-ledger-server는 옛 가계부의 서버라 다른 것(잘못 올렸다가 걷어냄)
-- [ ] 12. 앱 동기화 엔진: `docs/sync-api.md`대로 push → pull, 받은 메뉴는 serverId → 같은 이름 순으로 붙이기. 토큰 갱신(401 → refresh)은 shared-ledger 앱의 `network/interceptor/TokenAuthenticator.kt`, 동기화 흐름은 `data/repository/SyncRepository.kt` 참고. 트리거: 앱 시작·ON_RESUME·쓰기 후 3초 디바운스. 두 폰에서 양방향 확인
-- [ ] 12-1. 로그인 화면들: 계정은 **shared-ledger 계정을 그대로** 쓴다(부부 둘만 쓰므로 식단 전용 가입은 필요 없음). 네이버 로그인이라 **네이버 로그인 SDK**를 붙여야 하고(shared-ledger 앱의 `auth/NaverSignInHelper.kt` 참고), 네이버 개발자센터 애플리케이션에 이 앱 패키지명(`com.yoshi0311.mealplan`)을 추가 등록해야 한다. 필요한 화면: 로그인(네이버 버튼), 장부 고르기(내 장부 + 공유받은 장부 중 식단을 붙일 곳 — 둘이 같은 장부를 골라야 함), 설정의 계정 영역(로그인된 계정·붙은 장부·지금 동기화·마지막 동기화 시각·로그아웃). 정할 것: 로그인 전에도 로컬로 쓸 수 있게 할지, 기존 로컬 데이터가 있는 폰이 로그인할 때 올려 합칠지
+- [~] 11. 서버: **shared-ledger 레포의 `server/`**(`shared-ledger-api.onrender.com`)에 얹음 — `meal_auth`/`meal_menus`/`meal_plans` 테이블(`meal_` 접두어, 시작 시 `CREATE TABLE IF NOT EXISTS`)과 `/api/meal/push`, `/api/meal/pull`. **계정 로그인 없이 동기화 비밀번호 + 폰 별명**(헤더). 비밀번호는 DB에 bcrypt 해시로만 있고 레포에는 없다. 식단은 한 벌(가계부 계정·장부와 무관). 주고받는 모양은 `docs/sync-api.md`가 기준. 운영 서버에서 비밀번호 등록·pull 확인함. ※ 처음 문서가 가리키던 together-ledger-server는 옛 가계부의 서버라 다른 것(잘못 올렸다가 걷어냄)
+- [~] 12. 앱 동기화: `data/sync/`(SyncSettings·SyncApi·SyncManager). 설정 화면에서 별명·비밀번호 입력(비밀번호는 Keystore로 암호화 저장), 넣기 전에는 로컬로만 동작. push → pull, 받은 메뉴는 serverId → 같은 이름 순으로 붙임. 트리거: 앱 복귀(onResume)·쓰기 후 3초 디바운스·설정의 버튼. **두 폰에서 양방향 확인 필요**
 
 ### 마무리
 - [~] 13. 앱 이름·아이콘, 빈 상태 문구, 설정의 "빈 칸 먼저 채우기" 토글(완료), 지난 주/다음 주/N월 N주 라벨 점검

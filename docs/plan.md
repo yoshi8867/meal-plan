@@ -10,12 +10,12 @@
 | DB | Room 2.8.4 (암호화 없음) |
 | DI | Hilt 2.59.2 |
 | 내비게이션 | Navigation3 1.0.1, 하단 탭 4개 |
-| HTTP | Retrofit + Gson |
-| 설정 저장 | DataStore Preferences |
+| HTTP | HttpURLConnection + org.json (요청이 둘뿐이라 라이브러리 없이) |
+| 설정 저장 | SharedPreferences (동기화 비밀번호는 Keystore 암호화) |
 | 빌드 | AGP 9.0.1, Gradle 9.3.1, KSP 2.3.6, compileSdk 36. `google()` 대신 aliyun 미러 (이 PC는 dl.google.com 차단) |
 | 패키지명 | `com.yoshi0311.mealplan` |
 | 앱 표시 이름 | 식단 (미정) |
-| 서버 | shared-ledger 레포의 `server/` (Express + Neon PostgreSQL, Render `shared-ledger-api`). 로그인은 그 서버의 네이버 OAuth |
+| 서버 | shared-ledger 레포의 `server/` (Express + Neon PostgreSQL, Render `shared-ledger-api`). 계정 없이 동기화 비밀번호 + 별명 |
 
 ---
 
@@ -92,8 +92,8 @@ CREATE TABLE IF NOT EXISTS plans (
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| POST | `/api/meal/:ledgerId/push` | `docs/sync-api.md` 참고 |
-| GET | `/api/meal/:ledgerId/pull?since=` | `docs/sync-api.md` 참고 |
+| POST | `/api/meal/push` | `docs/sync-api.md` 참고 |
+| GET | `/api/meal/pull?since=` | `docs/sync-api.md` 참고 |
 
 서버 구현은 shared-ledger 레포 `server/routes/meal.js`. menus 먼저 처리해 plans의 `menuServerId`를 채운다.
 
@@ -113,7 +113,7 @@ CREATE TABLE IF NOT EXISTS plans (
 - 드래그 중 VerticalPager `userScrollEnabled = false`.
 
 ### 4.3 동기화
-- `SyncApiService`(Retrofit) · `SyncManager` · `SyncSettingsRepository`. 모양은 `docs/sync-api.md`, 토큰 갱신·네이버 로그인은 shared-ledger 앱 코드 참고.
+- `data/sync/`의 `SyncSettings` · `SyncApi` · `SyncManager`. 모양은 `docs/sync-api.md`.
 - 순서: PENDING menus push → serverId 매핑 → PENDING plans push → pull(since lastSyncedAt) → 로컬 upsert(serverId 기준) → lastSyncedAt 저장.
 - 트리거: 앱 시작, ON_RESUME, 쓰기 후 디바운스, 설정의 "지금 동기화".
 

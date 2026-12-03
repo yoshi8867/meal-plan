@@ -60,7 +60,7 @@
 - "먹었다" 체크는 없다. **오늘 이전 날짜의 카드 = 먹은 것**으로 센다. 안 먹었으면 옮기거나 지운다.
 
 ### 3.7 공용·동기화
-- shared-ledger 서버(레포 안 `server/`, Render + Neon)에 `meal_menus`, `meal_plans` 테이블과 `/api/meal/:ledgerId/push`, `/pull` 라우트를 둔다. 계정·로그인(네이버)·장부 공유는 가계부 것 그대로이고, 식단은 장부에 딸린다. 자세한 것은 `docs/sync-api.md`.
+- shared-ledger 서버(레포 안 `server/`, Render + Neon)에 `meal_` 테이블과 `/api/meal/push`, `/pull` 라우트를 둔다. 가계부 서버·DB에 얹힐 뿐 계정·장부와는 무관하다. 계정 로그인 없이 **동기화 비밀번호 + 폰 별명**만 설정에서 넣는다. 자세한 것은 `docs/sync-api.md`.
 - 앱은 PENDING → push → pull 흐름을 쓴다. 충돌은 서버 승.
 - 로컬 쓰기는 즉시 반영하고 PENDING으로 표시, 앱 시작·포그라운드 복귀·쓰기 직후(디바운스) 자동 동기화. 설정 화면에서 수동 동기화·계정 연결.
 
