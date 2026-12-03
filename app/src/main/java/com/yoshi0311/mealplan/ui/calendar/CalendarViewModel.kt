@@ -7,6 +7,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.yoshi0311.mealplan.data.AppSettings
 import com.yoshi0311.mealplan.data.MealRepository
+import com.yoshi0311.mealplan.data.sync.SyncManager
+import com.yoshi0311.mealplan.data.sync.SyncSettings
 import com.yoshi0311.mealplan.data.Menu
 import com.yoshi0311.mealplan.data.MenuStat
 import com.yoshi0311.mealplan.data.Plan
@@ -33,7 +35,22 @@ val DAY_NAMES = listOf("월", "화", "수", "목", "금", "토", "일")
 fun slotName(slot: String) = if (slot == com.yoshi0311.mealplan.data.Slot.LUNCH) "점심" else "저녁"
 
 @HiltViewModel
-class CalendarViewModel @Inject constructor(private val repo: MealRepository, private val settings: AppSettings) : ViewModel() {
+class CalendarViewModel @Inject constructor(
+    private val repo: MealRepository, private val settings: AppSettings,
+    private val sync: SyncManager, private val syncSettings: SyncSettings,
+) : ViewModel() {
+    // ── 동기화 버튼 ──
+    val syncState = sync.state
+    /** 화면 진입 시 조용히 한 번(설정 전이면 아무 일도 안 함) */
+    fun refresh() = sync.requestSync(0)
+    fun syncNow() {
+        if (!syncSettings.ready) { showNotice("설정에서 별명과 동기화 비밀번호를 넣어 주세요", 3000); return }
+        viewModelScope.launch {
+            sync.syncNow()
+            showNotice(sync.state.value.error ?: "동기화했습니다", 2500)
+        }
+    }
+
     val today: LocalDate = LocalDate.now()
     val thisMonday: LocalDate = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
 

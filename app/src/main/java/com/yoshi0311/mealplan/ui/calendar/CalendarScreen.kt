@@ -29,13 +29,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -60,7 +66,6 @@ import com.yoshi0311.mealplan.data.PlanCard
 import com.yoshi0311.mealplan.data.Slot
 import com.yoshi0311.mealplan.ui.day.DaySheet
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
-import kotlinx.coroutines.launch
 import java.time.LocalDate
 
 /** 한 페이지 = 한 주 = 화면 절반. 두 주가 보이고 한 주씩 스냅 */
@@ -75,7 +80,7 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
     drag.cards = cards
     vm.openDate?.let { d -> DaySheet(d, cards[d.toString()].orEmpty(), vm) }
     val pager = rememberPagerState(initialPage = WEEKS_BACK) { WEEKS_BACK + WEEKS_FWD + 1 }
-    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { vm.refresh() } // 달력에 들어올 때마다 조용히 한 번 맞춘다
     val monthOf = vm.weekStart(pager.currentPage).plusDays(3)
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
 
@@ -85,9 +90,7 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
                 Text("뭐먹", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("  ${monthOf.monthValue}월", style = MaterialTheme.typography.bodySmall, color = LocalMealColors.current.mute)
                 Box(Modifier.weight(1f))
-                IconButton(onClick = { scope.launch { pager.animateScrollToPage(WEEKS_BACK) } }) {
-                    Icon(painterResource(R.drawable.ic_today), contentDescription = "오늘")
-                }
+                SyncButton(vm)
             }
             VerticalPager(state = pager, pageSize = HalfPage, beyondViewportPageCount = 1, userScrollEnabled = !drag.active, modifier = Modifier.weight(1f)) { page ->
                 WeekPage(vm.weekStart(page), vm.thisMonday, vm.today, cards, drag, vm::open)
@@ -111,6 +114,19 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
             MenuCard(c, Modifier.offset { IntOffset(p.x.toInt() - 40.dp.roundToPx(), p.y.toInt() - 48.dp.roundToPx()) }.width(84.dp).rotate(-3f)
                 .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(5.dp)))
         }
+    }
+}
+
+/** 지금 동기화. 도는 동안 아이콘이 돌고, 실패한 상태면 빨갛게 */
+@Composable
+private fun SyncButton(vm: CalendarViewModel) {
+    val state by vm.syncState.collectAsStateWithLifecycle()
+    val spin = rememberInfiniteTransition(label = "sync")
+    val angle by spin.animateFloat(0f, -360f, infiniteRepeatable(tween(1000, easing = LinearEasing)), label = "angle")
+    IconButton(onClick = vm::syncNow, enabled = !state.running) {
+        Icon(painterResource(R.drawable.ic_sync), contentDescription = "동기화",
+            tint = if (state.error != null) LocalMealColors.current.out else LocalContentColor.current,
+            modifier = if (state.running) Modifier.rotate(angle) else Modifier)
     }
 }
 
