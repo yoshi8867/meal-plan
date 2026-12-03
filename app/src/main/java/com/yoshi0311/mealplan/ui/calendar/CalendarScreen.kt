@@ -155,7 +155,9 @@ private fun WeekPage(start: LocalDate, thisMonday: LocalDate, today: LocalDate, 
     Column(Modifier.fillMaxSize().padding(horizontal = 2.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(label, fontSize = 11.sp, color = if (start == thisMonday) MaterialTheme.colorScheme.primary else mc.mute, fontWeight = FontWeight.Medium)
-            Text("${start.monthValue}.${start.dayOfMonth} – ${start.plusDays(6).monthValue}.${start.plusDays(6).dayOfMonth}", fontSize = 11.sp, color = mc.mute)
+            // 12.1.-7. / 월이 바뀌면 12.29.-1.4.
+            val end = start.plusDays(6)
+            Text("${start.monthValue}.${start.dayOfMonth}.-${if (end.monthValue != start.monthValue) "${end.monthValue}." else ""}${end.dayOfMonth}.", fontSize = 11.sp, color = mc.mute)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
             for (i in 0..6) {
