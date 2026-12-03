@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.rememberScrollState
@@ -89,15 +90,15 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
     val mc = LocalMealColors.current
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focus = remember { FocusRequester() }
+    val memoFocus = remember { FocusRequester() }
+    var memoTapped by remember { mutableStateOf(false) }
     // 시트를 열 때는 키보드를 올리지 않는다(시트와 키보드가 따로 올라와 어색함). 카드 수정에 들어갈 때만 포커스
-    LaunchedEffect(vm.editing?.id) { if (vm.editing != null) focus.requestFocus() }
+    // 메모만 있는 카드는 메모 입력창에 포커스
+    LaunchedEffect(vm.editing?.id) { vm.editing?.let { if (it.menuId == null) memoTapped = true else focus.requestFocus() } }
     val drag = vm.sheetDrag
     drag.cards = mapOf(date.toString() to cards)
     var origin by remember { mutableStateOf(Offset.Zero) }
     // 메모 버튼으로 열었을 때만 메모 입력창에 포커스(수정 진입으로 열린 경우는 이름 입력창에 둔다)
-    val memoFocus = remember { FocusRequester() }
-    var memoTapped by remember { mutableStateOf(false) }
-
     ModalBottomSheet(onDismissRequest = vm::close, sheetState = sheet) {
         Box(Modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -122,7 +123,9 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.submit() }),
                         modifier = Modifier.weight(1f).height(FIELD_H).focusRequester(focus),
-                        decorationBox = { FieldBox(tfv.text, "메뉴 또는 식당", nameIx, it) },
+                        decorationBox = { FieldBox(tfv.text, "메뉴 또는 식당", nameIx, it, trailing = if (vm.query.isNotEmpty() || vm.memo.isNotEmpty()) ({
+                            IconButton(onClick = vm::clearInput, modifier = Modifier.size(32.dp)) { Icon(painterResource(R.drawable.ic_close), contentDescription = "입력 지우기", tint = mc.mute, modifier = Modifier.size(18.dp)) }
+                        }) else null) },
                     )
                     IconButton(onClick = { memoTapped = !vm.memoOpen; vm.toggleMemo() }, modifier = Modifier.width(36.dp).height(FIELD_H)) {
                         Icon(painterResource(R.drawable.ic_sticky_note_2), contentDescription = "메모",
@@ -130,15 +133,20 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
                     }
                     Button(onClick = vm::submit, enabled = vm.query.isNotBlank() || vm.memo.isNotBlank(), modifier = Modifier.height(FIELD_H)) { Text(if (vm.editing != null) "저장" else "추가") }
                 }
-                if (vm.memoOpen) LaunchedEffect(Unit) { if (memoTapped) { memoFocus.requestFocus(); memoTapped = false } }
-                val memoIx = remember { MutableInteractionSource() }
-                if (vm.memoOpen) BasicTextField(
-                    value = vm.memo, onValueChange = vm::onMemo, singleLine = true,
-                    textStyle = fieldStyle(), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), interactionSource = memoIx,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { vm.submit() }),
-                    modifier = Modifier.fillMaxWidth().height(FIELD_H).focusRequester(memoFocus),
-                    decorationBox = { FieldBox(vm.memo, "메모 (이 카드에만)", memoIx, it) },
-                )
+                if (vm.memoOpen) {
+                    LaunchedEffect(memoTapped) { if (memoTapped) { memoFocus.requestFocus(); memoTapped = false } }
+                    val memoIx = remember { MutableInteractionSource() }
+                    // 닫았다 다시 열어도 커서는 글 끝에
+                    var mtfv by remember { mutableStateOf(TextFieldValue(vm.memo, TextRange(vm.memo.length))) }
+                    LaunchedEffect(vm.memo) { if (mtfv.text != vm.memo) mtfv = TextFieldValue(vm.memo, TextRange(vm.memo.length)) }
+                    BasicTextField(
+                        value = mtfv, onValueChange = { mtfv = it; if (it.text != vm.memo) vm.onMemo(it.text) }, singleLine = true,
+                        textStyle = fieldStyle(), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), interactionSource = memoIx,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { vm.submit() }),
+                        modifier = Modifier.fillMaxWidth().height(FIELD_H).focusRequester(memoFocus),
+                        decorationBox = { FieldBox(mtfv.text, "메모 (이 카드에만)", memoIx, it) },
+                    )
+                }
             }
             // 고스트 카드 (시트 안)
             drag.card?.let { c ->
@@ -156,10 +164,11 @@ private fun fieldStyle() = LocalTextStyle.current.merge(TextStyle(fontSize = 15.
 /** 테두리 입력창 겉모양. 기본 OutlinedTextField(56dp)보다 낮은 FIELD_H에 맞추려고 안쪽 세로 여백을 없앤다 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FieldBox(text: String, placeholder: String, interaction: MutableInteractionSource, inner: @Composable () -> Unit) =
+private fun FieldBox(text: String, placeholder: String, interaction: MutableInteractionSource, inner: @Composable () -> Unit, trailing: (@Composable () -> Unit)? = null) =
     OutlinedTextFieldDefaults.DecorationBox(
         value = text, innerTextField = inner, enabled = true, singleLine = true, visualTransformation = VisualTransformation.None, interactionSource = interaction,
-        placeholder = { Text(placeholder, fontSize = 15.sp, lineHeight = 20.sp) }, contentPadding = PaddingValues(horizontal = 12.dp),
+        placeholder = { Text(placeholder, fontSize = 15.sp, lineHeight = 20.sp) }, trailingIcon = trailing,
+        contentPadding = PaddingValues(start = 12.dp, end = if (trailing != null) 0.dp else 12.dp),
     )
 
 /** 점심 또는 저녁 칸: 카드 세로 목록 + 드롭 대상 */

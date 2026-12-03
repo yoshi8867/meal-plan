@@ -145,6 +145,8 @@ class CalendarViewModel @Inject constructor(
     /** 칩 선택: 입력창만 채우고 띠의 목록은 그대로 둔다(다른 칩으로 바꿔 고를 수 있게) */
     fun pick(m: Menu) { query = m.name; isOut = m.isOut; picked = m; rolled = false }
     fun startEdit(c: PlanCard) { picked = null; rolled = false; editing = c; query = c.name; isOut = c.isOut; hits = emptyList(); memo = c.memo ?: ""; memoOpen = memo.isNotEmpty() }
+    /** 입력폼 X: 이름·메모 다 비움. 수정 중이면 수정 상태는 유지 */
+    fun clearInput() { query = ""; hits = emptyList(); showOld = false; picked = null; rolled = false; memo = ""; memoOpen = false }
     fun cancelEdit() { editing = null; query = ""; hits = emptyList(); showOld = false; picked = null; rolled = false; memo = ""; memoOpen = false }
 
     /** 추가(맨 끝 또는 빈 칸 먼저) 또는 수정 저장 */
