@@ -144,7 +144,9 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
                         textStyle = fieldStyle(), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), interactionSource = memoIx,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { vm.submit() }),
                         modifier = Modifier.fillMaxWidth().height(FIELD_H).focusRequester(memoFocus),
-                        decorationBox = { FieldBox(mtfv.text, "메모 (이 카드에만)", memoIx, it) },
+                        decorationBox = { FieldBox(mtfv.text, "메모 (이 카드에만)", memoIx, it, trailing = if (vm.memo.isNotEmpty()) ({
+                            IconButton(onClick = { vm.onMemo("") }, modifier = Modifier.size(32.dp)) { Icon(painterResource(R.drawable.ic_close), contentDescription = "메모 지우기", tint = mc.mute, modifier = Modifier.size(18.dp)) }
+                        }) else null) },
                     )
                 }
             }
