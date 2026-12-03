@@ -82,6 +82,7 @@ import com.yoshi0311.mealplan.ui.calendar.slotName
 import com.yoshi0311.mealplan.ui.common.OutSeg
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 
 /** 그날 점심/저녁 칸(스크롤) + 자동완성 띠 + 입력 행(고정) */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -255,8 +256,10 @@ private fun MenuChip(m: Menu, stat: MenuStat?, selected: Boolean, onClick: () ->
         Text(m.name, fontSize = 12.5.sp, lineHeight = 16.sp, color = if (m.isOut) mc.out else mc.home, modifier = Modifier.alignByBaseline())
         // 외식/집밥은 이름 색으로 구별. 먹은 적 있으면 마지막 날짜·횟수만
         if (stat != null && stat.lastDate != null) {
+            // 1년 안이면 M/d, 그보다 오래됐으면 "1년", "2년"…
             val d = LocalDate.parse(stat.lastDate)
-            Text("${d.monthValue}/${d.dayOfMonth} · ${stat.count}회", fontSize = 10.5.sp, lineHeight = 16.sp, color = mc.mute, modifier = Modifier.alignByBaseline())
+            val years = ChronoUnit.YEARS.between(d, LocalDate.now())
+            Text("${if (years >= 1) "${years}년" else "${d.monthValue}/${d.dayOfMonth}"} · ${stat.count}회", fontSize = 10.5.sp, lineHeight = 16.sp, color = mc.mute, modifier = Modifier.alignByBaseline())
         }
       }
     }
