@@ -104,7 +104,7 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 // 카드가 많으면 이 부분만 스크롤. 아래 띠·입력 행은 제 높이를 지킨다
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}.${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}/${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
                     for (slot in listOf(Slot.LUNCH, Slot.DINNER)) SlotBox(date.toString(), slot, cards[slot].orEmpty(), drag, vm)
                 }
