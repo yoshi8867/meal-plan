@@ -1,11 +1,12 @@
 package com.yoshi0311.mealplan.data
 
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
-@Database(entities = [Menu::class, Plan::class], version = 3)
+@Database(entities = [Menu::class, Plan::class], version = 4, autoMigrations = [AutoMigration(from = 3, to = 4)]) // 4: plans.menuId nullable(메모만 카드)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun menuDao(): MenuDao
     abstract fun planDao(): PlanDao

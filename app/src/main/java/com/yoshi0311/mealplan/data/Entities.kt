@@ -32,7 +32,7 @@ data class Plan(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
     val date: String,          // yyyy-MM-dd
     val slot: String,          // Slot.LUNCH | Slot.DINNER
-    val menuId: Int,
+    val menuId: Int?,          // null = 메모만 있는 카드
     val ord: Int = 0,
     val memo: String? = null,   // 메뉴 인스턴스(카드)에 붙는 메모. 옮기면 따라감
     val isOut: Boolean = false, // 이 카드의 외식/집밥. 같은 메뉴라도 카드마다 다를 수 있음
@@ -53,8 +53,8 @@ data class PlanCard(
     val date: String,
     val slot: String,
     val ord: Int,
-    val menuId: Int,
-    val name: String,
+    val menuId: Int?,
+    val name: String,          // 메모만 있는 카드는 ""
     val isOut: Boolean,
     val memo: String? = null,
 )

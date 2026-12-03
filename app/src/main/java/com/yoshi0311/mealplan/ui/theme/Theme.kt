@@ -9,10 +9,10 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /** M3 colorScheme에 없는 앱 전용 색 */
-data class MealColors(val cell: Color, val today: Color, val card: Color, val mute: Color, val line: Color, val out: Color, val home: Color)
+data class MealColors(val cell: Color, val today: Color, val card: Color, val mute: Color, val line: Color, val out: Color, val home: Color, val memo: Color)
 
 val LocalMealColors = staticCompositionLocalOf {
-    MealColors(CellLight, TodayLight, CardLight, MuteLight, LineLight, OutLight, HomeLight)
+    MealColors(CellLight, TodayLight, CardLight, MuteLight, LineLight, OutLight, HomeLight, MemoLight)
 }
 
 private val DarkColorScheme = darkColorScheme(
@@ -30,8 +30,8 @@ private val LightColorScheme = lightColorScheme(
 
 @Composable
 fun MyApplicationTheme(darkTheme: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val meal = if (darkTheme) MealColors(CellDark, TodayDark, CardDark, MuteDark, LineDark, OutDark, HomeDark)
-    else MealColors(CellLight, TodayLight, CardLight, MuteLight, LineLight, OutLight, HomeLight)
+    val meal = if (darkTheme) MealColors(CellDark, TodayDark, CardDark, MuteDark, LineDark, OutDark, HomeDark, MemoDark)
+    else MealColors(CellLight, TodayLight, CardLight, MuteLight, LineLight, OutLight, HomeLight, MemoLight)
     androidx.compose.runtime.CompositionLocalProvider(LocalMealColors provides meal) {
         MaterialTheme(colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme, typography = Typography, content = content)
     }

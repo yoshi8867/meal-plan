@@ -73,7 +73,7 @@ class SyncManager @Inject constructor(
     private suspend fun push() {
         var plans = planDao.pending()
         // 카드가 가리키는 메뉴가 아직 서버에 없으면 같이 올린다
-        val extra = plans.mapNotNull { menuDao.byId(it.menuId) }.filter { it.serverId == null && it.syncStatus != SyncStatus.PENDING }
+        val extra = plans.mapNotNull { p -> p.menuId?.let { menuDao.byId(it) } }.filter { it.serverId == null && it.syncStatus != SyncStatus.PENDING }
         var menus = (menuDao.pending() + extra).distinctBy { it.id }
         if (menus.isEmpty() && plans.isEmpty()) return
 
@@ -88,7 +88,7 @@ class SyncManager @Inject constructor(
             }))
             .put("plans", JSONArray(plans.map { p ->
                 JSONObject().put("localId", p.id).put("serverId", p.serverId)
-                    .put("menuServerId", menuDao.byId(p.menuId)?.serverId ?: JSONObject.NULL).put("menuLocalId", p.menuId)
+                    .put("menuServerId", p.menuId?.let { menuDao.byId(it)?.serverId } ?: JSONObject.NULL).put("menuLocalId", p.menuId ?: JSONObject.NULL)
                     .put("date", p.date).put("slot", p.slot).put("ord", p.ord).put("memo", p.memo ?: JSONObject.NULL).put("isOut", p.isOut)
                     .put("localUpdatedAt", p.localUpdatedAt).put("isDeleted", p.isDeleted)
             }))
@@ -157,8 +157,9 @@ class SyncManager @Inject constructor(
             val local = planDao.byServerId(sid)
             if (local == null) {
                 if (p.getBoolean("isDeleted")) return@forEach
-                val menu = menuDao.byServerId(p.getString("menuServerId")) ?: return@forEach
-                planDao.insert(Plan(date = "", slot = "", menuId = menu.id).fromServer(p, sid))
+                // 메뉴가 있는 카드인데 그 메뉴를 아직 못 받았으면 다음 pull에서
+                val menu = p.optStringOrNull("menuServerId")?.let { menuDao.byServerId(it) ?: return@forEach }
+                planDao.insert(Plan(date = "", slot = "", menuId = menu?.id).fromServer(p, sid))
             } else if (!(local.syncStatus == SyncStatus.PENDING && local.localUpdatedAt > p.getLong("updatedAt"))) {
                 planDao.update(local.fromServer(p, sid))
             }
@@ -169,7 +170,7 @@ class SyncManager @Inject constructor(
     /** 서버가 준 카드 값으로 덮은 사본. 메뉴는 serverId로 이 폰의 메뉴를 찾고, 못 찾으면 원래 메뉴를 둔다 */
     private suspend fun Plan.fromServer(d: JSONObject, serverId: String): Plan = copy(
         serverId = serverId,
-        menuId = menuDao.byServerId(d.getString("menuServerId"))?.id ?: menuId,
+        menuId = d.optStringOrNull("menuServerId")?.let { menuDao.byServerId(it)?.id ?: menuId },
         date = d.getString("date"), slot = d.getString("slot"), ord = d.getInt("ord"),
         memo = d.optStringOrNull("memo"), isOut = d.getBoolean("isOut"), isDeleted = d.getBoolean("isDeleted"),
         syncStatus = SyncStatus.SYNCED, localUpdatedAt = d.getLong("updatedAt"),

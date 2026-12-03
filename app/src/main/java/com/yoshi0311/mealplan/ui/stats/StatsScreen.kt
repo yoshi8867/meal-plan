@@ -56,7 +56,7 @@ class StatsViewModel @Inject constructor(private val repo: MealRepository) : Vie
 
     /** 그 달의 오늘 이전 카드만 집계 */
     val stats = month.flatMapLatest { m ->
-        repo.cards(m.atDay(1), m.atEndOfMonth()).map { cards -> summarize(m, cards.filter { LocalDate.parse(it.date) < today }) }
+        repo.cards(m.atDay(1), m.atEndOfMonth()).map { cards -> summarize(m, cards.filter { it.menuId != null && LocalDate.parse(it.date) < today }) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), MonthStats(YearMonth.now(), 0, 0, emptyList()))
 
     private fun summarize(m: YearMonth, cards: List<PlanCard>) = MonthStats(

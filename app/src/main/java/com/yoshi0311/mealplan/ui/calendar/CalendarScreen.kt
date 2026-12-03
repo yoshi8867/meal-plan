@@ -216,7 +216,8 @@ fun MenuCard(card: PlanCard, modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(mc.card).padding(horizontal = 2.dp, vertical = 2.dp)) {
         val color = if (card.isOut) mc.out else mc.home
         val style = LocalTextStyle.current.merge(TextStyle(fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = (-0.3).sp))
-        if (card.memo == null) Text(card.name, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis, color = color)
+        if (card.menuId == null) Text(card.memo ?: "", style = style, maxLines = 2, overflow = TextOverflow.Ellipsis, color = mc.memo) // 메모만 있는 카드
+        else if (card.memo == null) Text(card.name, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis, color = color)
         else {
             // 메모가 있으면 우상단에 말풍선. 첫 줄만 말풍선 폭만큼 짧게 끊고 둘째 줄은 카드 폭을 다 쓴다
             BoxWithConstraints {

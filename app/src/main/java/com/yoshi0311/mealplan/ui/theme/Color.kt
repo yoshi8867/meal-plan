@@ -20,6 +20,10 @@ val MuteDark = Color(0xFF9A978E)
 val LineLight = Color(0xFFDCD8CF)
 val LineDark = Color(0xFF33352F)
 
+/** 메모만 있는 카드 글자색: 무채색 어두운 회색 */
+val MemoLight = Color(0xFF4A4A4A)
+val MemoDark = Color(0xFFB8B8B8)
+
 /** 외식·집밥 글자색 */
 val OutLight = Color(0xFFB85C2A)
 val OutDark = Color(0xFFE4925E)

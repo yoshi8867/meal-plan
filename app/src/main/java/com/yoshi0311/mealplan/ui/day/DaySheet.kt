@@ -128,7 +128,7 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
                         Icon(painterResource(R.drawable.ic_sticky_note_2), contentDescription = "메모",
                             tint = if (vm.memoOpen || vm.memo.isNotBlank()) MaterialTheme.colorScheme.primary else mc.mute)
                     }
-                    Button(onClick = vm::submit, enabled = vm.query.isNotBlank(), modifier = Modifier.height(FIELD_H)) { Text(if (vm.editing != null) "저장" else "추가") }
+                    Button(onClick = vm::submit, enabled = vm.query.isNotBlank() || vm.memo.isNotBlank(), modifier = Modifier.height(FIELD_H)) { Text(if (vm.editing != null) "저장" else "추가") }
                 }
                 if (vm.memoOpen) LaunchedEffect(Unit) { if (memoTapped) { memoFocus.requestFocus(); memoTapped = false } }
                 val memoIx = remember { MutableInteractionSource() }
@@ -197,6 +197,7 @@ private fun CardRow(c: PlanCard, editing: Boolean, modifier: Modifier, onClick: 
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (c.menuId == null) { Text(c.memo ?: "", fontSize = 14.sp, color = mc.memo, maxLines = 1, overflow = TextOverflow.Ellipsis); return@Row }
         Text(c.name, fontSize = 14.sp, color = if (c.isOut) mc.out else mc.home)
         c.memo?.let { Text(it, fontSize = 11.sp, color = mc.mute, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 8.dp).weight(1f)) }
     }

@@ -43,6 +43,7 @@ X-Meal-Nick:     <폰 별명, encodeURIComponent>      예: %EA%B8%B0%ED%98%B8
 - `serverId`: 처음 올리는 행이면 **앱이 uuid를 지어 로컬에 먼저 저장하고** 보낸다. 응답을 못 받아 같은 것을 다시 보내도 서버에 두 번 생기지 않는다(null로 보내면 서버가 짓지만 재전송에 약하다)
 - 카드의 메뉴는 `menuServerId`와 `menuLocalId`(같은 요청의 `menus[].localId`)를 둘 다 보낸다. 같은 요청에서 메뉴의 serverId가 정해지면(아래 "같은 이름 메뉴"로 바뀔 수 있음) 서버는 그쪽을 쓴다
 - `menus[].isOut`은 메뉴 기본값, `plans[].isOut`은 그 카드의 외식/집밥
+- `plans[].menuServerId`가 null이면 **메모만 있는 카드**(메뉴 없음). 이때 `memo`는 비어 있으면 안 된다(서버가 rejected)
 - `slot`은 `LUNCH` | `DINNER`, `date`는 `yyyy-MM-dd`
 
 응답:

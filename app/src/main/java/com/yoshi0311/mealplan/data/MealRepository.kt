@@ -64,11 +64,11 @@ class MealRepository @Inject constructor(
 
     /** 카드 추가. fillEmptyFirst면 점심 비었을 때 점심, 아니면 저녁 끝 */
     suspend fun addCard(date: LocalDate, name: String, isOut: Boolean, fillEmptyFirst: Boolean, slotOverride: String? = null, memo: String? = null): Plan {
-        val menu = upsertMenu(name, isOut)
+        val menu = if (name.isBlank()) null else upsertMenu(name, isOut) // 이름 없으면 메모만 있는 카드
         val d = date.toString()
         val slot = slotOverride ?: if (fillEmptyFirst && planDao.slotList(d, Slot.LUNCH).isEmpty()) Slot.LUNCH else Slot.DINNER
         val ord = planDao.slotList(d, slot).size
-        val p = Plan(date = d, slot = slot, menuId = menu.id, ord = ord, memo = memo?.trim()?.ifEmpty { null }, isOut = isOut)
+        val p = Plan(date = d, slot = slot, menuId = menu?.id, ord = ord, memo = memo?.trim()?.ifEmpty { null }, isOut = menu != null && isOut)
         return p.copy(id = planDao.insert(p).toInt()).also { sync.requestSync() }
     }
 
@@ -93,11 +93,12 @@ class MealRepository @Inject constructor(
         // 카드에서 이름을 바꾸면: 이미 있는 메뉴면 그 메뉴로 옮기고, 처음 보는 이름이면 새 메뉴로 따로 등록.
         // 다만 이 카드가 원래 메뉴의 유일한 카드면 메뉴 자체를 고친 것으로 본다(메뉴 탭에서 고치는 것과 같음):
         // 새 이름이면 메뉴 이름이 바뀌고, 이미 있는 메뉴 이름이면 그쪽으로 합쳐지며 원래 메뉴는 지워진다.
-        val old = menuDao.byId(p.menuId)
-        val menu = if (old != null && !old.name.equals(n, ignoreCase = true) && planDao.countByMenu(p.menuId) == 1) { renameMenu(p.menuId, n); menuDao.byName(n)!! }
+        val old = p.menuId?.let { menuDao.byId(it) }
+        val menu = if (n.isEmpty()) null // 이름을 지우면 메모만 있는 카드가 된다
+            else if (old != null && !old.name.equals(n, ignoreCase = true) && planDao.countByMenu(old.id) == 1) { renameMenu(old.id, n); menuDao.byName(n)!! }
             else upsertMenu(n, isOut)
         val m = memo?.trim()?.ifEmpty { null }
-        if (menu.id != p.menuId || m != p.memo || isOut != p.isOut) planDao.update(p.copy(menuId = menu.id, memo = m, isOut = isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+        if (menu?.id != p.menuId || m != p.memo || isOut != p.isOut) planDao.update(p.copy(menuId = menu?.id, memo = m, isOut = menu != null && isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
         sync.requestSync()
     }
 

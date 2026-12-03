@@ -32,7 +32,7 @@ interface MenuDao {
 
 @Dao
 interface PlanDao {
-    @Query("""SELECT p.id, p.date, p.slot, p.ord, p.menuId, m.name, p.isOut, p.memo FROM plans p JOIN menus m ON m.id = p.menuId
+    @Query("""SELECT p.id, p.date, p.slot, p.ord, p.menuId, COALESCE(m.name, '') AS name, p.isOut, p.memo FROM plans p LEFT JOIN menus m ON m.id = p.menuId
         WHERE p.isDeleted = 0 AND p.date BETWEEN :from AND :to ORDER BY p.date, p.slot, p.ord""")
     fun observeCards(from: String, to: String): Flow<List<PlanCard>>
 
@@ -55,10 +55,10 @@ interface PlanDao {
     suspend fun pending(): List<Plan>
 
     /** 메뉴별 먹은 횟수·마지막 날. 오늘 이전 카드 = 먹은 것 */
-    @Query("SELECT menuId, COUNT(*) AS count, MAX(date) AS lastDate FROM plans WHERE isDeleted = 0 AND date < :today GROUP BY menuId")
+    @Query("SELECT menuId, COUNT(*) AS count, MAX(date) AS lastDate FROM plans WHERE isDeleted = 0 AND menuId IS NOT NULL AND date < :today GROUP BY menuId")
     fun observeStats(today: String): Flow<List<MenuStat>>
 
-    @Query("SELECT menuId, COUNT(*) AS count, MAX(date) AS lastDate FROM plans WHERE isDeleted = 0 AND date < :today GROUP BY menuId")
+    @Query("SELECT menuId, COUNT(*) AS count, MAX(date) AS lastDate FROM plans WHERE isDeleted = 0 AND menuId IS NOT NULL AND date < :today GROUP BY menuId")
     suspend fun stats(today: String): List<MenuStat>
 
     @Insert suspend fun insert(p: Plan): Long

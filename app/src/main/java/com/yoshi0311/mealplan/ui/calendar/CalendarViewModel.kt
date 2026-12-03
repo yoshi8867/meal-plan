@@ -149,7 +149,7 @@ class CalendarViewModel @Inject constructor(
     /** 추가(맨 끝 또는 빈 칸 먼저) 또는 수정 저장 */
     fun submit() {
         val d = openDate ?: return
-        val n = query.trim(); if (n.isEmpty()) return
+        val n = query.trim(); if (n.isEmpty() && memo.isBlank()) return // 이름 없이 메모만 → 메모 카드
         val e = editing
         viewModelScope.launch {
             if (e != null) repo.editCard(e.id, n, isOut, memo) else repo.addCard(d, n, isOut, settings.fillEmptyFirst, targetSlot, memo)
