@@ -43,11 +43,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -123,7 +126,7 @@ fun Notice(text: String, onUndo: (() -> Unit)?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun WeekPage(start: LocalDate, thisMonday: LocalDate, today: LocalDate, cards: Map<String, Map<String, List<PlanCard>>>, drag: DragController, onDayClick: (LocalDate) -> Unit) {
+private fun WeekPage(start: LocalDate, thisMonday: LocalDate, today: LocalDate, cards: Map<String, Map<String, List<PlanCard>>>, drag: DragController, onDayClick: (LocalDate, String) -> Unit) {
     val mc = LocalMealColors.current
     val label = when (start) {
         thisMonday -> "이번 주"; thisMonday.plusWeeks(1) -> "다음 주"; thisMonday.minusWeeks(1) -> "지난 주"
@@ -158,7 +161,7 @@ private fun WeekPage(start: LocalDate, thisMonday: LocalDate, today: LocalDate, 
 }
 
 @Composable
-private fun DayCell(date: LocalDate, slot: String, today: LocalDate, cards: List<PlanCard>, drag: DragController, modifier: Modifier, onDayClick: (LocalDate) -> Unit) {
+private fun DayCell(date: LocalDate, slot: String, today: LocalDate, cards: List<PlanCard>, drag: DragController, modifier: Modifier, onDayClick: (LocalDate, String) -> Unit) {
     val mc = LocalMealColors.current
     val haptic = LocalHapticFeedback.current
     val key = date.toString()
@@ -171,7 +174,7 @@ private fun DayCell(date: LocalDate, slot: String, today: LocalDate, cards: List
             .clip(RoundedCornerShape(7.dp))
             .background(if (target != null) mc.card else if (date == today) mc.today else mc.cell)
             .then(if (target != null) Modifier.border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(7.dp)) else Modifier)
-            .clickable(enabled = !drag.active) { onDayClick(date) }
+            .clickable(enabled = !drag.active) { onDayClick(date, slot) }
             .padding(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -195,8 +198,25 @@ fun InsertLine() {
 fun MenuCard(card: PlanCard, modifier: Modifier = Modifier) {
     val mc = LocalMealColors.current
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(mc.card).padding(horizontal = 2.dp, vertical = 2.dp)) {
-        // 메모가 있으면 이름 끝에 작은 점
-        val label = buildAnnotatedString { append(card.name); if (card.memo != null) withStyle(SpanStyle(fontSize = 5.sp, color = mc.mute)) { append(" ●") } }
-        Text(label, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (card.isOut) mc.out else mc.home, letterSpacing = (-0.3).sp)
+        val color = if (card.isOut) mc.out else mc.home
+        val style = LocalTextStyle.current.merge(TextStyle(fontSize = 10.sp, lineHeight = 12.sp, letterSpacing = (-0.3).sp))
+        if (card.memo == null) Text(card.name, style = style, maxLines = 2, overflow = TextOverflow.Ellipsis, color = color)
+        else {
+            // 메모가 있으면 우상단에 말풍선. 첫 줄만 말풍선 폭만큼 짧게 끊고 둘째 줄은 카드 폭을 다 쓴다
+            BoxWithConstraints {
+                val measurer = rememberTextMeasurer()
+                val firstWidth = (constraints.maxWidth - with(LocalDensity.current) { 13.dp.roundToPx() }).coerceAtLeast(0)
+                val cut = remember(card.name, firstWidth, style) {
+                    measurer.measure(card.name, style, constraints = Constraints(maxWidth = firstWidth)).getLineEnd(0, visibleEnd = true).coerceAtLeast(1)
+                }
+                val rest = card.name.substring(cut).trimStart()
+                Column {
+                    Text(card.name.substring(0, cut), style = style, maxLines = 1, softWrap = false, color = color)
+                    if (rest.isNotEmpty()) Text(rest, style = style, maxLines = 1, overflow = TextOverflow.Ellipsis, color = color)
+                }
+            }
+            Icon(painterResource(R.drawable.ic_memo_bubble), contentDescription = "메모 있음", tint = mc.mute,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 1.dp).size(11.dp))
+        }
     }
 }

@@ -35,6 +35,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.yoshi0311.mealplan.R
+import com.yoshi0311.mealplan.data.hangulMatch
 import com.yoshi0311.mealplan.data.MealRepository
 import com.yoshi0311.mealplan.data.Menu
 import com.yoshi0311.mealplan.data.MenuStat
@@ -58,7 +59,7 @@ class MenusViewModel @Inject constructor(private val repo: MealRepository) : Vie
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     fun save(id: Int?, name: String, isOut: Boolean) = viewModelScope.launch {
-        if (id == null) repo.upsertMenu(name, isOut) else repo.renameMenu(id, name, isOut)
+        if (id == null) repo.upsertMenu(name, isOut, setDefault = true) else repo.renameMenu(id, name, isOut)
     }
     fun delete(id: Int) = viewModelScope.launch { repo.deleteMenu(id) }
 }
@@ -71,7 +72,7 @@ fun MenusScreen(vm: MenusViewModel = hiltViewModel()) {
     var q by rememberSaveable { mutableStateOf("") }
     var editing by remember { mutableStateOf<MenuRow?>(null) }
     var adding by remember { mutableStateOf(false) }
-    val shown = if (q.isBlank()) rows else rows.filter { it.menu.name.contains(q.trim(), ignoreCase = true) }
+    val shown = if (q.isBlank()) rows else rows.filter { hangulMatch(it.menu.name, q.trim()) }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {

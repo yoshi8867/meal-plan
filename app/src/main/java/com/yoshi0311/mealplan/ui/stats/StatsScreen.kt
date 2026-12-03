@@ -61,7 +61,7 @@ class StatsViewModel @Inject constructor(private val repo: MealRepository) : Vie
 
     private fun summarize(m: YearMonth, cards: List<PlanCard>) = MonthStats(
         m, cards.count { it.isOut }, cards.count { !it.isOut },
-        cards.groupBy { it.menuId }.values.map { l -> Triple(l[0].name, l[0].isOut, l.size) }.sortedByDescending { it.third }.take(10),
+        cards.groupBy { it.menuId }.values.map { l -> Triple(l[0].name, l.count { it.isOut } * 2 >= l.size, l.size) }.sortedByDescending { it.third }.take(10),
     )
     fun shift(d: Int) { month.value = month.value.plusMonths(d.toLong()) }
 }

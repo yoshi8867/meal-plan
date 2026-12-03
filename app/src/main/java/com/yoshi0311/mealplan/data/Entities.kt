@@ -5,7 +5,7 @@ import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
-/** 메뉴 pool. 식당·요리 구분 없이 한 테이블, 외식/집밥은 플래그. 동기화 컬럼은 ledger와 같은 꼴 */
+/** 메뉴 pool. 식당·요리 구분 없이 한 테이블. isOut은 카드 만들 때 미리 맞춰 주는 기본값일 뿐이고 실제 외식/집밥은 카드(Plan.isOut)가 가진다. 동기화 컬럼은 ledger와 같은 꼴 */
 @Entity(tableName = "menus", indices = [Index("name")])
 data class Menu(
     @PrimaryKey(autoGenerate = true) val id: Int = 0,
@@ -35,6 +35,7 @@ data class Plan(
     val menuId: Int,
     val ord: Int = 0,
     val memo: String? = null,   // 메뉴 인스턴스(카드)에 붙는 메모. 옮기면 따라감
+    val isOut: Boolean = false, // 이 카드의 외식/집밥. 같은 메뉴라도 카드마다 다를 수 있음
     val serverId: String? = null,
     val syncStatus: String = SyncStatus.PENDING,
     val localUpdatedAt: Long = System.currentTimeMillis(),
@@ -46,7 +47,7 @@ object SyncStatus {
     const val SYNCED = "SYNCED"
 }
 
-/** 화면용: 카드 + 메뉴 이름·외식 여부 */
+/** 화면용: 카드 + 메뉴 이름. isOut은 카드의 값 */
 data class PlanCard(
     val id: Int,
     val date: String,

@@ -86,30 +86,48 @@ class CalendarViewModel @Inject constructor(private val repo: MealRepository, pr
     /** 제안 필터: null 전체, true 외식만, false 집밥만. showOld = 띠에 "2주 안 먹은 것" 목록 표시 중 */
     var filter by mutableStateOf<Boolean?>(null); private set
     var showOld by mutableStateOf(false); private set
+    /** 띠에서 고른 메뉴(칩 강조용). 직접 타이핑하면 풀린다 */
+    var picked by mutableStateOf<Menu?>(null); private set
+    /** 방금 "하나 뽑기"로 채운 상태. 띠를 제안 모드로 두고 "다시 뽑기"를 보여준다 */
+    var rolled by mutableStateOf(false); private set
 
-    fun open(date: LocalDate) { openDate = date; query = ""; editing = null; hits = emptyList(); showOld = false; targetSlot = null; refreshStats() }
+    /** slot = 격자에서 탭한 칸. 그 칸이 추가 대상으로 선택된 채 열린다(null이면 설정의 기본 규칙) */
+    fun open(date: LocalDate, slot: String? = null) { openDate = date; query = ""; editing = null; hits = emptyList(); showOld = false; picked = null; rolled = false; targetSlot = slot; refreshStats() }
     /** FAB "뭐 먹지?": 오늘 시트 + 하나 뽑기 */
     fun openAndPick() { open(today); pickRandom() }
 
     fun toggleFilter(out: Boolean) { filter = if (filter == out) null else out; if (showOld) showOldMenus() }
-    private suspend fun oldMenus(): List<Menu> {
+    private suspend fun oldMenus(fallback: Boolean): List<Menu> {
         val st = repo.statsNow().associateBy { it.menuId }
         val all = repo.menus().first().filter { filter == null || it.isOut == filter }
         val old = all.filter { m -> st[m.id]?.lastDate?.let { LocalDate.parse(it) <= today.minusDays(14) } ?: true }
-        return old.ifEmpty { all }
+        return if (fallback) old.ifEmpty { all } else old
     }
-    fun pickRandom() { viewModelScope.launch { oldMenus().randomOrNull()?.let { pick(it) } } }
-    fun showOldMenus() { viewModelScope.launch { hits = oldMenus(); showOld = true } }
+    /** 2주 안 먹은 것 우선, 없으면 전체에서. 뽑을 메뉴가 아예 없으면 띠에 빈 목록 안내 */
+    fun pickRandom() {
+        viewModelScope.launch {
+            val pool = oldMenus(true)
+            // 다시 뽑기: 후보가 둘 이상이면 방금 것은 빼고
+            val m = (pool.filter { it.id != picked?.id }.ifEmpty { pool }).randomOrNull()
+            if (m != null) { pick(m); rolled = true; if (!showOld) hits = emptyList() } else { hits = emptyList(); showOld = true }
+        }
+    }
+    fun showOldMenus() { viewModelScope.launch { hits = oldMenus(false); showOld = true } }
     fun close() { openDate = null; sheetDrag.cancel() }
 
     fun onQuery(q: String) {
-        query = q; showOld = false
-        viewModelScope.launch { hits = if (q.isBlank()) emptyList() else repo.search(q.trim()) }
+        query = q; showOld = false; picked = null; rolled = false
+        viewModelScope.launch {
+            hits = if (q.isBlank()) emptyList() else repo.search(q.trim())
+            // 새 카드에 이미 있는 메뉴 이름을 다 쳤으면 토글을 그 메뉴의 기본값으로 맞춰 준다(바꾸는 건 자유)
+            if (editing == null && q == query) repo.findMenu(q)?.let { isOut = it.isOut }
+        }
     }
     fun chooseOut(v: Boolean) { isOut = v }
-    fun pick(m: Menu) { query = m.name; isOut = m.isOut; hits = emptyList(); showOld = false }
-    fun startEdit(c: PlanCard) { editing = c; query = c.name; isOut = c.isOut; hits = emptyList(); memo = c.memo ?: ""; memoOpen = memo.isNotEmpty() }
-    fun cancelEdit() { editing = null; query = ""; hits = emptyList(); showOld = false; memo = ""; memoOpen = false }
+    /** 칩 선택: 입력창만 채우고 띠의 목록은 그대로 둔다(다른 칩으로 바꿔 고를 수 있게) */
+    fun pick(m: Menu) { query = m.name; isOut = m.isOut; picked = m; rolled = false }
+    fun startEdit(c: PlanCard) { picked = null; rolled = false; editing = c; query = c.name; isOut = c.isOut; hits = emptyList(); memo = c.memo ?: ""; memoOpen = memo.isNotEmpty() }
+    fun cancelEdit() { editing = null; query = ""; hits = emptyList(); showOld = false; picked = null; rolled = false; memo = ""; memoOpen = false }
 
     /** 추가(맨 끝 또는 빈 칸 먼저) 또는 수정 저장 */
     fun submit() {

@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -26,7 +28,15 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.VisualTransformation
+import com.yoshi0311.mealplan.ui.common.FIELD_H
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -72,24 +82,31 @@ import com.yoshi0311.mealplan.ui.common.OutSeg
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
 import java.time.LocalDate
 
-/** 그날 점심/저녁 칸 + 자동완성 띠 + 입력 행. 키보드가 올라와도 짧게 */
+/** 그날 점심/저녁 칸(스크롤) + 자동완성 띠 + 입력 행(고정) */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarViewModel) {
     val mc = LocalMealColors.current
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // 시트를 열 때는 키보드를 올리지 않는다(시트와 키보드가 따로 올라와 어색함). 카드 수정에 들어갈 때만 포커스
+    LaunchedEffect(vm.editing?.id) { if (vm.editing != null) focus.requestFocus() }
     val drag = vm.sheetDrag
     drag.cards = mapOf(date.toString() to cards)
     var origin by remember { mutableStateOf(Offset.Zero) }
+    // 메모 버튼으로 열었을 때만 메모 입력창에 포커스(수정 진입으로 열린 경우는 이름 입력창에 둔다)
+    val memoFocus = remember { FocusRequester() }
+    var memoTapped by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = vm::close, sheetState = sheet) {
         Box(Modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}.${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                // 카드가 많으면 이 부분만 스크롤. 아래 띠·입력 행은 제 높이를 지킨다
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}.${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-                for (slot in listOf(Slot.LUNCH, Slot.DINNER)) SlotBox(date.toString(), slot, cards[slot].orEmpty(), drag, vm)
+                    for (slot in listOf(Slot.LUNCH, Slot.DINNER)) SlotBox(date.toString(), slot, cards[slot].orEmpty(), drag, vm)
+                }
 
                 Strip(vm)
 
@@ -98,23 +115,29 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
                     // 수정 진입·칩 선택처럼 밖에서 글이 바뀌면 커서를 맨 끝으로
                     var tfv by remember { mutableStateOf(TextFieldValue(vm.query)) }
                     LaunchedEffect(vm.query) { if (tfv.text != vm.query) tfv = TextFieldValue(vm.query, TextRange(vm.query.length)) }
-                    OutlinedTextField(
-                        value = tfv, onValueChange = { tfv = it; vm.onQuery(it.text) }, singleLine = true,
-                        placeholder = { Text("메뉴 또는 식당") },
+                    val nameIx = remember { MutableInteractionSource() }
+                    BasicTextField(
+                        value = tfv, onValueChange = { tfv = it; if (it.text != vm.query) vm.onQuery(it.text) }, singleLine = true,
+                        textStyle = fieldStyle(), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), interactionSource = nameIx,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { vm.submit() }),
-                        modifier = Modifier.weight(1f).focusRequester(focus),
+                        modifier = Modifier.weight(1f).height(FIELD_H).focusRequester(focus),
+                        decorationBox = { FieldBox(tfv.text, "메뉴 또는 식당", nameIx, it) },
                     )
-                    IconButton(onClick = vm::toggleMemo, modifier = Modifier.width(36.dp)) {
+                    IconButton(onClick = { memoTapped = !vm.memoOpen; vm.toggleMemo() }, modifier = Modifier.width(36.dp).height(FIELD_H)) {
                         Icon(painterResource(R.drawable.ic_sticky_note_2), contentDescription = "메모",
                             tint = if (vm.memoOpen || vm.memo.isNotBlank()) MaterialTheme.colorScheme.primary else mc.mute)
                     }
-                    Button(onClick = vm::submit, enabled = vm.query.isNotBlank()) { Text(if (vm.editing != null) "저장" else "추가") }
+                    Button(onClick = vm::submit, enabled = vm.query.isNotBlank(), modifier = Modifier.height(FIELD_H)) { Text(if (vm.editing != null) "저장" else "추가") }
                 }
-                if (vm.memoOpen) OutlinedTextField(
-                    value = vm.memo, onValueChange = vm::onMemo, singleLine = true, placeholder = { Text("메모 (이 카드에만)") },
+                if (vm.memoOpen) LaunchedEffect(Unit) { if (memoTapped) { memoFocus.requestFocus(); memoTapped = false } }
+                val memoIx = remember { MutableInteractionSource() }
+                if (vm.memoOpen) BasicTextField(
+                    value = vm.memo, onValueChange = vm::onMemo, singleLine = true,
+                    textStyle = fieldStyle(), cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), interactionSource = memoIx,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { vm.submit() }),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().height(FIELD_H).focusRequester(memoFocus),
+                    decorationBox = { FieldBox(vm.memo, "메모 (이 카드에만)", memoIx, it) },
                 )
             }
             // 고스트 카드 (시트 안)
@@ -126,6 +149,18 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
         }
     }
 }
+
+@Composable
+private fun fieldStyle() = LocalTextStyle.current.merge(TextStyle(fontSize = 15.sp, lineHeight = 20.sp, color = MaterialTheme.colorScheme.onSurface))
+
+/** 테두리 입력창 겉모양. 기본 OutlinedTextField(56dp)보다 낮은 FIELD_H에 맞추려고 안쪽 세로 여백을 없앤다 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FieldBox(text: String, placeholder: String, interaction: MutableInteractionSource, inner: @Composable () -> Unit) =
+    OutlinedTextFieldDefaults.DecorationBox(
+        value = text, innerTextField = inner, enabled = true, singleLine = true, visualTransformation = VisualTransformation.None, interactionSource = interaction,
+        placeholder = { Text(placeholder, fontSize = 15.sp, lineHeight = 20.sp) }, contentPadding = PaddingValues(horizontal = 12.dp),
+    )
 
 /** 점심 또는 저녁 칸: 카드 세로 목록 + 드롭 대상 */
 @Composable
@@ -167,44 +202,50 @@ private fun CardRow(c: PlanCard, editing: Boolean, modifier: Modifier, onClick: 
     }
 }
 
+private val CHIP_H = 34.dp
+
 /** 한 줄 띠: 수정 중이면 삭제·취소, 입력 중이면 자동완성, 비었으면 제안(ROADMAP 8) */
 @Composable
 private fun Strip(vm: CalendarViewModel) {
     val mc = LocalMealColors.current
-    LazyRow(Modifier.fillMaxWidth().height(34.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // 수정 중의 삭제·취소는 오른쪽에 붙인다
+    LazyRow(Modifier.fillMaxWidth().height(CHIP_H), horizontalArrangement = Arrangement.spacedBy(6.dp, if (vm.editing != null) Alignment.End else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
         if (vm.editing != null) {
-            item { Chip("삭제", color = mc.out) { vm.deleteEditing() } }
+            item { Chip("삭제", color = mc.out, tintBorder = false) { vm.deleteEditing() } }
             item { Chip("수정 취소") { vm.cancelEdit() } }
-        } else if (vm.query.isNotBlank()) {
-            items(vm.hits, key = { it.id }) { m -> MenuChip(m, vm.stats[m.id]) { vm.pick(m) } }
+        } else if (vm.query.isNotBlank() && !vm.showOld && !vm.rolled) {
+            items(vm.hits, key = { it.id }) { m -> MenuChip(m, vm.stats[m.id], vm.picked?.id == m.id) { vm.pick(m) } }
             if (vm.hits.none { it.name.equals(vm.query.trim(), ignoreCase = true) }) item { Chip("+ \"${vm.query.trim()}\" 새로 등록") { vm.submit() } }
         } else {
-            item { Chip("하나 뽑기", color = MaterialTheme.colorScheme.primary) { vm.pickRandom() } }
+            item { Chip(if (vm.rolled) "다시 뽑기" else "하나 뽑기", color = MaterialTheme.colorScheme.primary) { vm.pickRandom() } }
             item { Chip("2주 안 먹은 것", color = if (vm.showOld) MaterialTheme.colorScheme.primary else null) { vm.showOldMenus() } }
             item { Chip("외식만", color = if (vm.filter == true) mc.out else null) { vm.toggleFilter(true) } }
             item { Chip("집밥만", color = if (vm.filter == false) mc.home else null) { vm.toggleFilter(false) } }
-            if (vm.showOld) items(vm.hits, key = { it.id }) { m -> MenuChip(m, vm.stats[m.id]) { vm.pick(m) } }
+            if (vm.showOld) items(vm.hits, key = { it.id }) { m -> MenuChip(m, vm.stats[m.id], vm.picked?.id == m.id) { vm.pick(m) } }
+            if (vm.showOld && vm.hits.isEmpty()) item { Text("해당하는 메뉴가 없습니다", fontSize = 12.5.sp, lineHeight = 16.sp, color = mc.mute) }
         }
     }
 }
 
 @Composable
-private fun Chip(text: String, color: Color? = null, onClick: () -> Unit) {
+private fun Chip(text: String, color: Color? = null, tintBorder: Boolean = true, onClick: () -> Unit) {
     val mc = LocalMealColors.current
-    Text(text, fontSize = 12.5.sp, color = color ?: MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(mc.cell).border(1.dp, color ?: mc.line, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp))
+    Box(Modifier.height(CHIP_H).clip(RoundedCornerShape(14.dp)).background(mc.cell).border(1.dp, color?.takeIf { tintBorder } ?: mc.line, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
+        Text(text, fontSize = 12.5.sp, lineHeight = 16.sp, color = color ?: MaterialTheme.colorScheme.onSurface)
+    }
 }
 
 @Composable
-private fun MenuChip(m: Menu, stat: MenuStat?, onClick: () -> Unit) {
+private fun MenuChip(m: Menu, stat: MenuStat?, selected: Boolean, onClick: () -> Unit) {
     val mc = LocalMealColors.current
-    Row(Modifier.clip(RoundedCornerShape(14.dp)).background(mc.cell).border(1.dp, mc.line, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(m.name, fontSize = 12.5.sp, color = if (m.isOut) mc.out else mc.home)
+    Box(Modifier.height(CHIP_H).clip(RoundedCornerShape(14.dp)).background(mc.cell).border(if (selected) 1.5.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else mc.line, RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 11.dp), contentAlignment = Alignment.Center) {
+      Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(m.name, fontSize = 12.5.sp, lineHeight = 16.sp, color = if (m.isOut) mc.out else mc.home, modifier = Modifier.alignByBaseline())
         val info = buildString {
             append(if (m.isOut) "외식" else "집밥")
             if (stat != null && stat.lastDate != null) { val d = LocalDate.parse(stat.lastDate); append(" · ${d.monthValue}.${d.dayOfMonth} · ${stat.count}회") }
         }
-        Text(info, fontSize = 10.5.sp, color = mc.mute)
+        Text(info, fontSize = 10.5.sp, lineHeight = 16.sp, color = mc.mute, modifier = Modifier.alignByBaseline())
+      }
     }
 }

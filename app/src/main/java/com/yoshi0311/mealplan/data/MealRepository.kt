@@ -14,24 +14,41 @@ class MealRepository @Inject constructor(
     fun cards(from: LocalDate, to: LocalDate): Flow<List<PlanCard>> = planDao.observeCards(from.toString(), to.toString())
     fun menus(): Flow<List<Menu>> = menuDao.observeAll()
     fun stats(): Flow<List<MenuStat>> = planDao.observeStats(LocalDate.now().toString())
-    suspend fun search(q: String): List<Menu> = menuDao.search(q)
+    /** 부분 일치 + 초성 검색. 메뉴 수가 적어 전부 읽어 걸러낸다 */
+    suspend fun search(q: String): List<Menu> = menuDao.all().filter { hangulMatch(it.name, q) }.take(8)
     suspend fun statsNow(): List<MenuStat> = planDao.stats(LocalDate.now().toString())
 
-    /** 이름으로 메뉴 찾거나 만들기. 있으면 외식 여부만 갱신 */
-    suspend fun upsertMenu(name: String, isOut: Boolean): Menu {
+    suspend fun findMenu(name: String): Menu? = menuDao.byName(name.trim())
+
+    /**
+     * 이름으로 메뉴 찾거나 만들기. 새로 만들 때 isOut이 그 메뉴의 기본값이 된다.
+     * 이미 있으면 기본값은 그대로 둔다(카드에서 고른 외식/집밥은 그 카드만의 것). 메뉴 탭에서 등록할 때만 setDefault로 덮어쓴다.
+     */
+    suspend fun upsertMenu(name: String, isOut: Boolean, setDefault: Boolean = false): Menu {
         val n = name.trim()
         val found = menuDao.byName(n)
         if (found != null) {
-            if (found.isOut != isOut) menuDao.update(found.copy(isOut = isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+            if (!setDefault || found.isOut == isOut) return found
+            menuDao.update(found.copy(isOut = isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
             return found.copy(isOut = isOut)
         }
         val m = Menu(name = n, isOut = isOut)
         return m.copy(id = menuDao.insert(m).toInt())
     }
 
-    suspend fun renameMenu(id: Int, name: String, isOut: Boolean) {
+    /** isOut = 메뉴 기본값도 같이 바꿀 때만(메뉴 탭). null이면 기본값은 건드리지 않는다 */
+    suspend fun renameMenu(id: Int, name: String, isOut: Boolean? = null) {
         val m = menuDao.byId(id) ?: return
-        menuDao.update(m.copy(name = name.trim(), isOut = isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+        val n = name.trim()
+        // 이미 있는 다른 메뉴 이름으로 바꾸면 둘을 합친다: 카드를 그쪽으로 옮기고 이쪽은 지움
+        val same = menuDao.byName(n)
+        if (same != null && same.id != id) {
+            planDao.updateAll(planDao.byMenu(id).map { it.copy(menuId = same.id, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()) })
+            if (isOut != null && isOut != same.isOut) menuDao.update(same.copy(isOut = isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+            menuDao.update(m.copy(isDeleted = true, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+            return
+        }
+        menuDao.update(m.copy(name = n, isOut = isOut ?: m.isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
     }
 
     suspend fun deleteMenu(id: Int) {
@@ -45,7 +62,7 @@ class MealRepository @Inject constructor(
         val d = date.toString()
         val slot = slotOverride ?: if (fillEmptyFirst && planDao.slotList(d, Slot.LUNCH).isEmpty()) Slot.LUNCH else Slot.DINNER
         val ord = planDao.slotList(d, slot).size
-        val p = Plan(date = d, slot = slot, menuId = menu.id, ord = ord, memo = memo?.trim()?.ifEmpty { null })
+        val p = Plan(date = d, slot = slot, menuId = menu.id, ord = ord, memo = memo?.trim()?.ifEmpty { null }, isOut = isOut)
         return p.copy(id = planDao.insert(p).toInt())
     }
 
@@ -65,9 +82,15 @@ class MealRepository @Inject constructor(
 
     suspend fun editCard(id: Int, name: String, isOut: Boolean, memo: String? = null) {
         val p = planDao.byId(id) ?: return
-        val menu = upsertMenu(name, isOut)
+        val n = name.trim()
+        // 카드에서 이름을 바꾸면: 이미 있는 메뉴면 그 메뉴로 옮기고, 처음 보는 이름이면 새 메뉴로 따로 등록.
+        // 다만 이 카드가 원래 메뉴의 유일한 카드면 메뉴 자체를 고친 것으로 본다(메뉴 탭에서 고치는 것과 같음):
+        // 새 이름이면 메뉴 이름이 바뀌고, 이미 있는 메뉴 이름이면 그쪽으로 합쳐지며 원래 메뉴는 지워진다.
+        val old = menuDao.byId(p.menuId)
+        val menu = if (old != null && !old.name.equals(n, ignoreCase = true) && planDao.countByMenu(p.menuId) == 1) { renameMenu(p.menuId, n); menuDao.byName(n)!! }
+            else upsertMenu(n, isOut)
         val m = memo?.trim()?.ifEmpty { null }
-        if (menu.id != p.menuId || m != p.memo) planDao.update(p.copy(menuId = menu.id, memo = m, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
+        if (menu.id != p.menuId || m != p.memo || isOut != p.isOut) planDao.update(p.copy(menuId = menu.id, memo = m, isOut = isOut, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
     }
 
     suspend fun deleteCard(id: Int) {

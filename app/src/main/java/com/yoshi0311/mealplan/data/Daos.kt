@@ -11,8 +11,8 @@ interface MenuDao {
     @Query("SELECT * FROM menus WHERE isDeleted = 0 ORDER BY name")
     fun observeAll(): Flow<List<Menu>>
 
-    @Query("SELECT * FROM menus WHERE isDeleted = 0 AND name LIKE '%' || :q || '%' ORDER BY name LIMIT 8")
-    suspend fun search(q: String): List<Menu>
+    @Query("SELECT * FROM menus WHERE isDeleted = 0 ORDER BY name")
+    suspend fun all(): List<Menu>
 
     @Query("SELECT * FROM menus WHERE isDeleted = 0 AND name = :name COLLATE NOCASE LIMIT 1")
     suspend fun byName(name: String): Menu?
@@ -32,7 +32,7 @@ interface MenuDao {
 
 @Dao
 interface PlanDao {
-    @Query("""SELECT p.id, p.date, p.slot, p.ord, p.menuId, m.name, m.isOut, p.memo FROM plans p JOIN menus m ON m.id = p.menuId
+    @Query("""SELECT p.id, p.date, p.slot, p.ord, p.menuId, m.name, p.isOut, p.memo FROM plans p JOIN menus m ON m.id = p.menuId
         WHERE p.isDeleted = 0 AND p.date BETWEEN :from AND :to ORDER BY p.date, p.slot, p.ord""")
     fun observeCards(from: String, to: String): Flow<List<PlanCard>>
 
@@ -41,6 +41,12 @@ interface PlanDao {
 
     @Query("SELECT * FROM plans WHERE id = :id")
     suspend fun byId(id: Int): Plan?
+
+    @Query("SELECT * FROM plans WHERE menuId = :menuId")
+    suspend fun byMenu(menuId: Int): List<Plan>
+
+    @Query("SELECT COUNT(*) FROM plans WHERE isDeleted = 0 AND menuId = :menuId")
+    suspend fun countByMenu(menuId: Int): Int
 
     @Query("SELECT * FROM plans WHERE serverId = :serverId")
     suspend fun byServerId(serverId: String): Plan?
