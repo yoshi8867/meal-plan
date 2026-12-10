@@ -14,3 +14,9 @@
 .externalNativeBuild
 .cxx
 local.properties
+# 릴리스 서명 키·키 회전 계보는 저장소에 두지 않는다(~/.gradle/gradle.properties 가 가리키는 저장소 밖 경로)
+*.jks
+*.keystore
+*.p12
+*lineage*
+/release/

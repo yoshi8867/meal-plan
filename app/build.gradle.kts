@@ -30,8 +30,12 @@ android {
         applicationId = "com.yoshi0311.mealplan"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        // 판 번호는 gradle.properties 에 둔다 — tools/release.py 가 올리고 커밋한다
+        versionCode = providers.gradleProperty("appVersionCode").get().toInt()
+        versionName = providers.gradleProperty("appVersionName").get()
+        // 앱 안 업데이트가 받은 APK 를 맞춰 보는 릴리스 인증서 지문과, 새 판을 찾는 저장소(둘 다 공개 값)
+        buildConfigField("String", "RELEASE_CERT", "\"" + providers.gradleProperty("appReleaseCert").getOrElse("") + "\"")
+        buildConfigField("String", "RELEASE_REPO", "\"" + providers.gradleProperty("appReleaseRepo").get() + "\"")
 
         testInstrumentationRunner = "com.yoshi0311.mealplan.HiltTestRunner"
         vectorDrawables {
@@ -39,8 +43,18 @@ android {
         }
     }
 
+    sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")   // DB 이전 시험(MigrationTest)이 옛 판 모양을 읽는다
+
     buildTypes {
+        getByName("debug") {
+            // 디버그는 따로 깔린다. 옛 키(debug)만으로 서명한 빌드가 키를 회전한 진짜 앱과 부딪혀
+            // "지우고 다시 깔기"를 권하는 일이 없게 — 지우면 식단 자료가 사라진다
+            applicationIdSuffix = ".debug"
+        }
         getByName("release") {
+            // 서명은 Gradle 이 아니라 tools/release.py 가 apksigner 로 한다(키 회전 계보는 Gradle 이 못 다룬다).
+            // 여기서는 서명하지 않은 APK 만 만든다
+            signingConfig = null
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
@@ -112,6 +126,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.room.testing)
 
     // Navigation
     implementation(libs.androidx.navigation3.ui)
