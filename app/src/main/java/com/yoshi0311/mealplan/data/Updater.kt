@@ -24,7 +24,18 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /** GitHub Releases 의 최신 판 */
-data class Release(val code: Int, val name: String, val apk: String, val sha256: String, val notes: String)
+data class Release(
+    val code: Int, val name: String, val apk: String, val sha256: String, val notes: String,
+    /** APK 바이트 수. update.json 에 없으면 0 */
+    val size: Long = 0,
+    /** 달력 업데이트 단추 옆 말풍선에 띄우는 말(tools/update-message.txt). 없으면 빈 문자열 */
+    val message: String = "",
+) {
+    /** "12.3MB". 모르면 null */
+    val sizeText: String? get() = if (size > 0) "%.1fMB".format(size / 1048576.0) else null
+    /** 확인 창 본문 */
+    val dialogText: String get() = notes.ifBlank { "고친 것 설명이 없습니다." } + (sizeText?.let { "\n\n용량 $it" } ?: "")
+}
 
 /**
  * 앱 안 업데이트. 달력을 열 때 새 판이 있는지만 조용히 묻고(CalendarViewModel), 받아서 까는 것은 누를 때만 한다.
@@ -45,7 +56,8 @@ class Updater @Inject constructor(@ApplicationContext private val ctx: Context, 
         val f = File(dir, "update.json")
         download("$base/latest/download/update.json", f, 64 * 1024)
         val j = JSONObject(f.readText()).also { f.delete() }
-        val r = Release(j.getInt("versionCode"), j.getString("versionName"), j.getString("apk"), j.getString("sha256").lowercase(), j.optString("notes"))
+        val r = Release(j.getInt("versionCode"), j.getString("versionName"), j.getString("apk"), j.getString("sha256").lowercase(), j.optString("notes"),
+            j.optLong("size").coerceIn(0, MAX_BYTES), j.optString("message").trim().take(MESSAGE_MAX))
         require(APK_NAME.matches(r.apk) && SHA.matches(r.sha256)) { "update.json 모양이 이상합니다" }
         return r.takeIf { it.code > BuildConfig.VERSION_CODE }
     }
@@ -145,6 +157,7 @@ class Updater @Inject constructor(@ApplicationContext private val ctx: Context, 
         private val APK_NAME = Regex("[a-z-]{1,30}-\\d{1,6}\\.apk")
         private val SHA = Regex("[0-9a-f]{64}")
         private const val MAX_BYTES = 200L * 1024 * 1024
+        private const val MESSAGE_MAX = 40
 
         private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
         fun sha256(f: File): String {

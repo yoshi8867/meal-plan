@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,7 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -46,7 +48,9 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -94,7 +98,6 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("뭐먹", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("  ${monthOf.monthValue}월", style = MaterialTheme.typography.bodySmall, color = LocalMealColors.current.mute)
-                Box(Modifier.weight(1f))
                 UpdateButton(vm)
                 SyncButton(vm)
             }
@@ -125,21 +128,41 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
 }
 
 /** 지금 동기화. 도는 동안 아이콘이 돌고, 실패한 상태면 빨갛게 */
-/** 새 판이 있을 때만 보인다. 누르면 고친 것을 보여 주고 받아서 설치한다 */
+/** 새 버전이 있을 때만 말풍선과 단추가 보인다(없으면 빈 자리만). 누르면 고친 것·용량을 보여 주고 받아서 설치한다 */
 @Composable
-private fun UpdateButton(vm: CalendarViewModel) {
-    val r = vm.newRelease ?: return
+private fun RowScope.UpdateButton(vm: CalendarViewModel) {
+    val r = vm.newRelease
     var ask by remember { mutableStateOf(false) }
+    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+        if (r != null) Text(
+            r.message.ifBlank { UPDATE_MESSAGE }, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onPrimary,
+            modifier = Modifier.padding(start = 8.dp).clip(BubbleShape).background(MaterialTheme.colorScheme.primary)
+                .clickable(enabled = !vm.updating) { ask = true }.padding(start = 9.dp, end = 15.dp, top = 5.dp, bottom = 5.dp),
+        )
+    }
+    if (r == null) return
     IconButton(onClick = { ask = true }, enabled = !vm.updating) {
-        Icon(painterResource(R.drawable.ic_download), contentDescription = "새 판 ${r.name} 업데이트", tint = MaterialTheme.colorScheme.primary)
+        Icon(painterResource(R.drawable.ic_download), contentDescription = "새 버전 ${r.name} 업데이트", tint = MaterialTheme.colorScheme.primary)
     }
     if (ask) AlertDialog(
         onDismissRequest = { ask = false },
-        title = { Text("새 판 ${r.name}") },
-        text = { Text(r.notes.ifBlank { "고친 것 설명이 없습니다." } + "\n\n받아서 서명을 확인한 뒤 설치 화면을 띄웁니다. 식단·설정은 그대로 남습니다.") },
+        title = { Text("새 버전 ${r.name}") },
+        text = { Text(r.dialogText + "\n\n받아서 서명을 확인한 뒤 설치 화면을 띄웁니다. 식단·설정은 그대로 남습니다.") },
         confirmButton = { TextButton(onClick = { ask = false; vm.installUpdate() }) { Text("받아서 설치") } },
         dismissButton = { TextButton(onClick = { ask = false }) { Text("나중에") } },
     )
+}
+
+/** update.json 에 message 가 없을 때 쓰는 말 */
+private const val UPDATE_MESSAGE = "새 버전으로 업데이트 하세요ㅇ3ㅇ"
+
+/** 둥근 말풍선 + 오른쪽(업데이트 단추 쪽)을 가리키는 꼬리 */
+private val BubbleShape = GenericShape { size, _ ->
+    val tail = size.height * 0.22f
+    val body = size.width - tail
+    addRoundRect(RoundRect(0f, 0f, body, size.height, CornerRadius(size.height * 0.4f)))
+    moveTo(body, size.height / 2 - tail); lineTo(size.width, size.height / 2); lineTo(body, size.height / 2 + tail); close()
 }
 
 @Composable

@@ -39,6 +39,8 @@ PROPS = ROOT / "gradle.properties"
 OUT = ROOT / "release"   # .gitignore 에 들어 있다
 OLD_KEY = Path.home() / ".android" / "debug.keystore"
 BRANCH = "main"
+MESSAGE = ROOT / "tools" / "update-message.txt"   # 달력 업데이트 단추 옆 말풍선에 띄우는 말(한 줄)
+MESSAGE_MAX = 40   # Updater.kt 의 MESSAGE_MAX 와 같게
 NEED = ("appReleaseStore", "appReleaseKeyAlias", "appReleaseStorePassword", "appReleaseKeyPassword", "appReleaseLineage")
 
 
@@ -87,7 +89,16 @@ def signed_cert(signer, apk):
     return certs[-1]
 
 
+def update_message():
+    """말풍선 문구. 릴리스마다 바꿀 수 있고, 안 바꾸면 지난번 것이 그대로 나간다"""
+    lines = [x.strip() for x in MESSAGE.read_text(encoding="utf-8").splitlines() if x.strip()] if MESSAGE.is_file() else []
+    if len(lines) != 1 or len(lines[0]) > MESSAGE_MAX:
+        die(f"{MESSAGE.relative_to(ROOT)} 에 업데이트 알림 문구를 한 줄({MESSAGE_MAX}자 이하)로 적어 주세요")
+    return lines[0]
+
+
 def build(notes):
+    message = update_message()
     p = props(PROPS)
     cert = p.get("appReleaseCert", "").lower()
     if not re.fullmatch(r"[0-9a-f]{64}", cert):
@@ -153,9 +164,11 @@ def build(notes):
 
     # 4) 확인 값 + update.json
     sha = hashlib.sha256(apk.read_bytes()).hexdigest()
-    (OUT / "update.json").write_text(json.dumps({"versionCode": code, "versionName": name, "apk": apk.name, "sha256": sha, "notes": notes},
+    (OUT / "update.json").write_text(json.dumps({"versionCode": code, "versionName": name, "apk": apk.name, "sha256": sha, "notes": notes,
+                                                 "size": apk.stat().st_size, "message": message},
                                                 ensure_ascii=False), encoding="utf-8")
-    print(f"만듦: {apk}\n  sha256={sha}\n다음: 이전 판이 깔린 폰에 adb install -r \"{apk}\" → 자료·설정·로그인 확인 → "
+    last = run("git", "log", "-1", "--format=%cs", "--", str(MESSAGE), out=True).strip()
+    print(f"만듦: {apk}\n  sha256={sha}\n  업데이트 알림 문구: {message}  (마지막으로 바꾼 날 {last})\n다음: 이전 판이 깔린 폰에 adb install -r \"{apk}\" → 자료·설정·로그인 확인 → "
           f'python tools/release.py publish "확인 결과 한 줄"')
 
 

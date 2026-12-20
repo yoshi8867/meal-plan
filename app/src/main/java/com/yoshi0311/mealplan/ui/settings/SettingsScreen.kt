@@ -109,7 +109,7 @@ class SettingsViewModel @Inject constructor(
     val hasBeforeUpdate get() = backup.beforeUpdate.isFile
 
     /** 누를 때만 묻는다. 새 판이 있으면 newRelease 에 실어 확인 창을 띄운다 */
-    fun checkUpdate() = work { updater.check()?.also { newRelease.value = it } ?: run { message.value = "최신 판입니다 (${BuildConfig.VERSION_NAME})" } }
+    fun checkUpdate() = work { updater.check()?.also { newRelease.value = it } ?: run { message.value = "최신 버전입니다 (${BuildConfig.VERSION_NAME})" } }
     fun installUpdate(r: Release) = work { newRelease.value = null; message.value = updater.install(r) }
 
     fun exportData(uri: Uri) = work {
@@ -216,7 +216,7 @@ private fun UpdateSection(vm: SettingsViewModel) {
 
     Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("앱 업데이트", fontSize = 15.sp)
-        Text("지금 판 ${BuildConfig.VERSION_NAME}. 새 판이 있으면 달력 오른쪽 위에도 표시가 뜹니다. 덮어 까므로 식단·설정·동기화는 그대로 남고, 설치 직전에 자료 사본을 하나 만들어 둡니다.", fontSize = 12.sp, color = mc.mute)
+        Text("지금 버전 ${BuildConfig.VERSION_NAME}. 새 버전이 있으면 달력 오른쪽 위에도 표시가 뜹니다. 덮어 까므로 식단·설정·동기화는 그대로 남고, 설치 직전에 자료 사본을 하나 만들어 둡니다.", fontSize = 12.sp, color = mc.mute)
         OutlinedButton(onClick = { vm.checkUpdate() }, enabled = !busy) { Text(if (busy) "하는 중…" else "앱 업데이트") }
 
         Text("자료 옮기기", fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp))
@@ -232,8 +232,8 @@ private fun UpdateSection(vm: SettingsViewModel) {
     newRelease?.let { r ->
         AlertDialog(
             onDismissRequest = { vm.newRelease.value = null },
-            title = { Text("새 판 ${r.name}") },
-            text = { Text(r.notes.ifBlank { "고친 것 설명이 없습니다." } + "\n\n받아서 서명을 확인한 뒤 설치 화면을 띄웁니다.") },
+            title = { Text("새 버전 ${r.name}") },
+            text = { Text(r.dialogText + "\n\n받아서 서명을 확인한 뒤 설치 화면을 띄웁니다.") },
             confirmButton = { TextButton(onClick = { vm.installUpdate(r) }) { Text("받아서 설치") } },
             dismissButton = { TextButton(onClick = { vm.newRelease.value = null }) { Text("나중에") } },
         )
