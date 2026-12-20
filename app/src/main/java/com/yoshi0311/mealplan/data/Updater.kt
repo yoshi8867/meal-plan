@@ -27,7 +27,7 @@ import javax.inject.Singleton
 data class Release(val code: Int, val name: String, val apk: String, val sha256: String, val notes: String)
 
 /**
- * 앱 안 업데이트. 설정의 「앱 업데이트」를 눌렀을 때만 움직인다(저절로 찾지 않는다).
+ * 앱 안 업데이트. 달력을 열 때 새 판이 있는지만 조용히 묻고(CalendarViewModel), 받아서 까는 것은 누를 때만 한다.
  * 받은 APK 는 네 가지를 다 맞아야 설치 화면을 띄운다 — GitHub 가 털려도 로컬 서명 키 없이는 설치되지 않게:
  *  1. update.json 의 sha256 과 같다  2. 패키지 이름이 이 앱과 같고 판 번호가 더 크다
  *  3. 지금 깔린 앱의 서명이 받은 APK 의 서명 계보 안에 있다(SigningInfo.signingCertificateHistory)

@@ -13,6 +13,10 @@ import com.yoshi0311.mealplan.data.Menu
 import com.yoshi0311.mealplan.data.MenuStat
 import com.yoshi0311.mealplan.data.Plan
 import com.yoshi0311.mealplan.data.PlanCard
+import com.yoshi0311.mealplan.data.Release
+import com.yoshi0311.mealplan.data.Updater
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,8 +41,23 @@ fun slotName(slot: String) = if (slot == com.yoshi0311.mealplan.data.Slot.LUNCH)
 @HiltViewModel
 class CalendarViewModel @Inject constructor(
     private val repo: MealRepository, private val settings: AppSettings,
-    private val sync: SyncManager, private val syncSettings: SyncSettings,
+    private val sync: SyncManager, private val syncSettings: SyncSettings, private val updater: Updater,
 ) : ViewModel() {
+    // ── 새 판 알림 ──
+    /** 달력을 열 때 한 번 조용히 묻는다(안 되면 그냥 없는 것으로). 있으면 동기화 버튼 왼쪽에 표시가 뜬다 */
+    var newRelease by mutableStateOf<Release?>(null); private set
+    var updating by mutableStateOf(false); private set
+    init { viewModelScope.launch(Dispatchers.IO) { newRelease = runCatching { updater.check() }.getOrNull() } }
+    fun installUpdate() {
+        val r = newRelease ?: return
+        if (updating) return
+        updating = true
+        viewModelScope.launch(Dispatchers.IO) {
+            val msg = runCatching { updater.install(r) }.getOrElse { "실패: ${it.message}" }
+            withContext(Dispatchers.Main) { updating = false; showNotice(msg ?: "설치 화면을 띄웁니다", 4000) }
+        }
+    }
+
     // ── 동기화 버튼 ──
     val syncState = sync.state
     /** 화면 진입 시 조용히 한 번(설정 전이면 아무 일도 안 함) */

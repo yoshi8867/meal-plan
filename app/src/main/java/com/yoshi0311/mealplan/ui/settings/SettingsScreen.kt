@@ -149,7 +149,7 @@ private fun UpdateSection(vm: SettingsViewModel) {
 
     Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("앱 업데이트", fontSize = 15.sp)
-        Text("지금 판 ${BuildConfig.VERSION_NAME}. 누를 때만 GitHub에서 새 판을 찾습니다. 덮어 까므로 식단·설정·동기화는 그대로 남고, 설치 직전에 자료 사본을 하나 만들어 둡니다.", fontSize = 12.sp, color = mc.mute)
+        Text("지금 판 ${BuildConfig.VERSION_NAME}. 새 판이 있으면 달력 오른쪽 위에도 표시가 뜹니다. 덮어 까므로 식단·설정·동기화는 그대로 남고, 설치 직전에 자료 사본을 하나 만들어 둡니다.", fontSize = 12.sp, color = mc.mute)
         OutlinedButton(onClick = { vm.checkUpdate() }, enabled = !busy) { Text(if (busy) "하는 중…" else "앱 업데이트") }
 
         Text("자료 옮기기", fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp))

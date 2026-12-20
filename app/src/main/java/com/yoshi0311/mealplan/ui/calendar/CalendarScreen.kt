@@ -20,11 +20,13 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
@@ -93,6 +95,7 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
                 Text("뭐먹", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("  ${monthOf.monthValue}월", style = MaterialTheme.typography.bodySmall, color = LocalMealColors.current.mute)
                 Box(Modifier.weight(1f))
+                UpdateButton(vm)
                 SyncButton(vm)
             }
             VerticalPager(state = pager, pageSize = HalfPage, beyondViewportPageCount = 1, userScrollEnabled = !drag.active, modifier = Modifier.weight(1f)) { page ->
@@ -122,6 +125,23 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
 }
 
 /** 지금 동기화. 도는 동안 아이콘이 돌고, 실패한 상태면 빨갛게 */
+/** 새 판이 있을 때만 보인다. 누르면 고친 것을 보여 주고 받아서 설치한다 */
+@Composable
+private fun UpdateButton(vm: CalendarViewModel) {
+    val r = vm.newRelease ?: return
+    var ask by remember { mutableStateOf(false) }
+    IconButton(onClick = { ask = true }, enabled = !vm.updating) {
+        Icon(painterResource(R.drawable.ic_download), contentDescription = "새 판 ${r.name} 업데이트", tint = MaterialTheme.colorScheme.primary)
+    }
+    if (ask) AlertDialog(
+        onDismissRequest = { ask = false },
+        title = { Text("새 판 ${r.name}") },
+        text = { Text(r.notes.ifBlank { "고친 것 설명이 없습니다." } + "\n\n받아서 서명을 확인한 뒤 설치 화면을 띄웁니다. 식단·설정은 그대로 남습니다.") },
+        confirmButton = { TextButton(onClick = { ask = false; vm.installUpdate() }) { Text("받아서 설치") } },
+        dismissButton = { TextButton(onClick = { ask = false }) { Text("나중에") } },
+    )
+}
+
 @Composable
 private fun SyncButton(vm: CalendarViewModel) {
     val state by vm.syncState.collectAsStateWithLifecycle()
