@@ -87,3 +87,30 @@ X-Meal-Nick:     <폰 별명, encodeURIComponent>      예: %EA%B8%B0%ED%98%B8
 ## 순서
 
 push → pull. (메뉴 → 카드 순서는 서버와 적용 로직이 지킨다)
+
+## 버그 리포트·요청
+
+동기화와 같은 헤더(비밀번호 + 별명)를 쓴다. 테이블은 `meal_feedback`. 앱은 설정 화면에서 올리기만 하고, 읽고 처리 표시하는 것은 `tools/feedback.py`가 한다.
+
+### POST /api/meal/feedback
+
+```json
+{ "id": "앱이 지은 uuid", "kind": "bug", "text": "무엇을 하다가 어떻게 됐는지", "appVersion": "1.6", "device": "SM-S911N · Android 16" }
+```
+
+- `kind`는 `bug` | `request`, `text`는 1~2000자. 어기면 400
+- `id`가 이미 있으면 아무것도 바꾸지 않고 성공으로 답한다(재전송해도 한 줄). 그래서 앱은 글이 바뀌면 `id`를 새로 짓는다
+- 올린 사람은 헤더의 별명으로 남는다. 응답: `{ "id": "..." }`
+
+### GET /api/meal/feedback
+
+아직 처리 안 한 것을 오래된 것부터. `?all=1`이면 처리한 것까지.
+
+```json
+{ "feedback": [ { "id": "uuid", "kind": "bug", "text": "...", "appVersion": "1.6", "device": "...", "nick": "기호",
+                  "createdAt": 1797000000000, "doneAt": null, "doneNote": null } ] }
+```
+
+### POST /api/meal/feedback/:id/done
+
+`{ "note": "어떻게 처리했는지 한 줄" }` → `doneAt`·`doneNote`를 찍고 그 리포트를 돌려준다. 없는 id면 404.

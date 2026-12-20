@@ -50,7 +50,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.yoshi0311.mealplan.data.AppSettings
+import android.os.Build
+import com.yoshi0311.mealplan.data.sync.SyncApi
 import com.yoshi0311.mealplan.data.sync.SyncManager
+import org.json.JSONObject
+import java.util.UUID
 import com.yoshi0311.mealplan.data.sync.SyncSettings
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -64,8 +68,39 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     val settings: AppSettings, val syncSettings: SyncSettings, private val sync: SyncManager,
     @ApplicationContext private val ctx: Context, private val updater: Updater, private val backup: Backup,
+    private val api: SyncApi,
 ) : ViewModel() {
     val syncState = sync.state
+
+    /** 버그·요청 보내기. 글이 그대로면 초안 id 도 그대로라, 답을 못 받아 다시 눌러도 서버에 두 번 안 생긴다 */
+    val feedbackText = MutableStateFlow("")
+    val feedbackSending = MutableStateFlow(false)
+    val feedbackMessage = MutableStateFlow<String?>(null)
+    private var feedbackId = UUID.randomUUID().toString()
+
+    fun editFeedback(text: String) {
+        val t = text.take(FEEDBACK_MAX)
+        if (t == feedbackText.value) return
+        feedbackText.value = t
+        feedbackId = UUID.randomUUID().toString()
+    }
+
+    fun sendFeedback(isBug: Boolean) {
+        val text = feedbackText.value.trim()
+        if (text.isEmpty() || feedbackSending.value) return
+        feedbackSending.value = true; feedbackMessage.value = null
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                api.feedback(JSONObject().put("id", feedbackId).put("kind", if (isBug) "bug" else "request").put("text", text)
+                    .put("appVersion", BuildConfig.VERSION_NAME).put("device", "${Build.MODEL} · Android ${Build.VERSION.RELEASE}"))
+            }.onSuccess {
+                // 보내는 사이에 글을 고쳤으면(id 가 바뀜) 그 글은 지우지 않는다
+                if (feedbackText.value.trim() == text) editFeedback("")
+                feedbackMessage.value = "보냈습니다"
+            }.onFailure { feedbackMessage.value = "못 보냈습니다: ${it.message}" }
+            feedbackSending.value = false
+        }
+    }
 
     /** 앱 업데이트·자료 옮기기 결과 한 줄 */
     val message = MutableStateFlow<String?>(null)
@@ -109,6 +144,7 @@ class SettingsViewModel @Inject constructor(
 }
 
 private val TIME_FMT = DateTimeFormatter.ofPattern("M월 d일 HH:mm")
+private const val FEEDBACK_MAX = 2000   // 서버(routes/meal.js)의 한도와 같다
 
 @Composable
 fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
@@ -132,6 +168,37 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
         }
         SyncSection(vm)
         UpdateSection(vm)
+        FeedbackSection(vm)
+    }
+}
+
+/** 버그 리포트·요청을 동기화 서버에 남긴다(같은 별명·비밀번호로). 개발하는 쪽이 나중에 모아서 읽는다 */
+@Composable
+private fun FeedbackSection(vm: SettingsViewModel) {
+    val mc = LocalMealColors.current
+    val text by vm.feedbackText.collectAsStateWithLifecycle()
+    val sending by vm.feedbackSending.collectAsStateWithLifecycle()
+    val msg by vm.feedbackMessage.collectAsStateWithLifecycle()
+    var isBug by remember { mutableStateOf(true) }
+
+    Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("버그·요청 보내기", fontSize = 15.sp)
+        Text("이상한 점이나 바라는 점을 적어 보내면 다음 판에 반영합니다. 동기화 별명·비밀번호가 들어 있어야 보낼 수 있습니다.", fontSize = 12.sp, color = mc.mute)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((v, label) in listOf(true to "버그", false to "요청")) {
+                if (isBug == v) Button(onClick = {}) { Text(label) } else OutlinedButton(onClick = { isBug = v }) { Text(label) }
+            }
+        }
+        OutlinedTextField(
+            text, { vm.editFeedback(it) }, minLines = 3, maxLines = 8, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text(if (isBug) "무엇을 하다가 어떻게 됐는지" else "어떻게 바뀌면 좋겠는지") },
+        )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = { vm.sendFeedback(isBug) }, enabled = !sending && text.isNotBlank()) { Text(if (sending) "보내는 중…" else "보내기") }
+            // 무료 서버가 자고 있으면 첫 요청이 오래 걸린다
+            if (sending) Text("서버가 깨어나는 데 1분쯤 걸릴 수 있습니다", fontSize = 12.sp, color = mc.mute)
+            else msg?.let { Text(it, fontSize = 12.sp, color = mc.mute) }
+        }
     }
 }
 

@@ -12,13 +12,15 @@ import javax.inject.Singleton
 class HttpError(val code: Int, message: String) : IOException(message)
 
 /**
- * docs/sync-api.md 의 두 요청. ponytail: 요청이 둘뿐이라 Retrofit 없이 HttpURLConnection + org.json.
+ * docs/sync-api.md 의 요청들. ponytail: 요청이 몇 개뿐이라 Retrofit 없이 HttpURLConnection + org.json.
  * 부르는 쪽이 IO 스레드에서 불러야 한다(블로킹).
  */
 @Singleton
 class SyncApi @Inject constructor(private val settings: SyncSettings) {
     fun push(body: JSONObject): JSONObject = call("POST", "/api/meal/push", body)
     fun pull(since: Long): JSONObject = call("GET", "/api/meal/pull?since=$since", null)
+    /** 버그 리포트·요청 하나. body 의 id 는 부르는 쪽이 지은 uuid(다시 보내도 서버에 한 줄) */
+    fun feedback(body: JSONObject): JSONObject = call("POST", "/api/meal/feedback", body)
 
     private fun call(method: String, path: String, body: JSONObject?): JSONObject {
         val pw = settings.password() ?: throw HttpError(401, "동기화 비밀번호가 없습니다")
