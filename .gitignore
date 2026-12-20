@@ -20,3 +20,4 @@ local.properties
 *.p12
 *lineage*
 /release/
+__pycache__/
