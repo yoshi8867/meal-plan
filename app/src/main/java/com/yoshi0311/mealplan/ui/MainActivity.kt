@@ -35,6 +35,20 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var sync: SyncManager
 
+    private val startedOn = java.time.LocalDate.now()
+
+    /**
+     * 켜 둔 채 날이 바뀌었으면 화면을 새로 띄운다 — "오늘"·"이번 주"를 ViewModel 들이 만들 때 한 번만 잡기 때문.
+     * ponytail: 통째로 다시 띄운다(열어 둔 시트·입력은 버려진다). 그게 거슬리면 today 를 Flow 로 바꿔 화면만 다시 그리게 할 것
+     */
+    override fun onStart() {
+        super.onStart()
+        if (java.time.LocalDate.now() != startedOn) {
+            finish()
+            startActivity(android.content.Intent(this, javaClass))
+        }
+    }
+
     /** 앱을 켜거나 다시 돌아올 때마다 한 번 맞춘다 */
     override fun onResume() {
         super.onResume()
