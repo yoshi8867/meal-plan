@@ -55,7 +55,8 @@ android {
             // 서명은 Gradle 이 아니라 tools/release.py 가 apksigner 로 한다(키 회전 계보는 Gradle 이 못 다룬다).
             // 여기서는 서명하지 않은 APK 만 만든다
             signingConfig = null
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
