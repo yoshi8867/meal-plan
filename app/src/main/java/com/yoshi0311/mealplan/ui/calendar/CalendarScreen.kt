@@ -20,14 +20,19 @@ import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,9 +53,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -132,22 +135,32 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
     }
 }
 
-/** 새 버전이 있을 때만 말풍선과 단추가 보인다(없으면 빈 자리만). 누르면 고친 것·용량을 보여 주고 받아서 설치한다 */
+/**
+ * 새 버전이 있을 때만 말풍선과 단추가 보인다(없으면 빈 자리만). 누르면 고친 것·용량을 보여 주고 받아서 설치한다.
+ * 말풍선은 Material 3 의 꼬리 달린 툴팁을 단추 왼쪽에 계속 띄워 둔 것이다(다른 곳을 눌러도 안 사라지게 닫기 요청을 받지 않는다).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RowScope.UpdateButton(vm: UpdateViewModel) {
     val r = vm.newRelease
     var ask by remember { mutableStateOf(false) }
-    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-        if (r != null) Text(
-            r.message.ifBlank { UPDATE_MESSAGE }, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            color = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.padding(start = 8.dp).clip(BubbleShape).background(MaterialTheme.colorScheme.primary)
-                .clickable(enabled = !vm.busy) { ask = true }.padding(start = 9.dp, end = 15.dp, top = 5.dp, bottom = 5.dp),
-        )
-    }
+    Spacer(Modifier.weight(1f))
     if (r == null) return
-    IconButton(onClick = { ask = true }, enabled = !vm.busy) {
-        Icon(painterResource(R.drawable.ic_download), contentDescription = "새 버전 ${r.name} 업데이트", tint = MaterialTheme.colorScheme.primary)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Start, 0.dp),
+        tooltip = {
+            PlainTooltip(
+                caretShape = TooltipDefaults.caretShape(),
+                containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier.clickable(enabled = !vm.busy) { ask = true },
+            ) { Text(r.message.ifBlank { UPDATE_MESSAGE }, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+        },
+        state = rememberTooltipState(initialIsVisible = true, isPersistent = true),
+        onDismissRequest = {}, focusable = false, enableUserInput = false,
+    ) {
+        IconButton(onClick = { ask = true }, enabled = !vm.busy) {
+            Icon(painterResource(R.drawable.ic_download), contentDescription = "새 버전 ${r.name} 업데이트", tint = MaterialTheme.colorScheme.primary)
+        }
     }
     if (ask) AlertDialog(
         onDismissRequest = { ask = false },
@@ -160,14 +173,6 @@ private fun RowScope.UpdateButton(vm: UpdateViewModel) {
 
 /** update.json 에 message 가 없을 때 쓰는 말 */
 private const val UPDATE_MESSAGE = "새 버전으로 업데이트 하세요ㅇ3ㅇ"
-
-/** 둥근 말풍선 + 오른쪽(업데이트 단추 쪽)을 가리키는 꼬리 */
-private val BubbleShape = GenericShape { size, _ ->
-    val tail = size.height * 0.22f
-    val body = size.width - tail
-    addRoundRect(RoundRect(0f, 0f, body, size.height, CornerRadius(size.height * 0.4f)))
-    moveTo(body, size.height / 2 - tail); lineTo(size.width, size.height / 2); lineTo(body, size.height / 2 + tail); close()
-}
 
 /** 지금 동기화. 도는 동안 아이콘이 돌고, 실패한 상태면 빨갛게 */
 @Composable
