@@ -1,7 +1,10 @@
 package com.yoshi0311.mealplan.data
 
 import android.content.Context
+import android.content.Intent
 import android.database.sqlite.SQLiteDatabase
+import android.net.Uri
+import android.os.Process
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.InputStream
@@ -35,6 +38,20 @@ class Backup @Inject constructor(@ApplicationContext private val ctx: Context, p
                 z.putNextEntry(ZipEntry(name)); f.inputStream().use { it.copyTo(z) }; z.closeEntry()
             }
         }
+    }
+
+    /** 사용자가 고른 자리(문서 고르기 창의 uri)에 내보낸다 */
+    fun exportTo(uri: Uri) = ctx.contentResolver.openOutputStream(uri)!!.use { export(it) }
+
+    /** 고른 zip(uri 가 없으면 업데이트 직전 사본)을 들여온다. 돌려주는 값은 [import] 와 같다 */
+    fun importFrom(uri: Uri?): String? =
+        (if (uri == null) beforeUpdate.inputStream() else ctx.contentResolver.openInputStream(uri)!!).use { import(it) }
+
+    /** 들여온 뒤 앱을 다시 켠다(열려 있던 DB·설정을 버리려고) */
+    fun restartApp() {
+        ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        Process.killProcess(Process.myPid())
     }
 
     /** 업데이트 설치 직전에 폰 안(앱 전용 칸)에 남겨 두는 사본. 설정의 「업데이트 전으로 되돌리기」가 읽는다 */

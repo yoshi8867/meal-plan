@@ -1,5 +1,7 @@
 package com.yoshi0311.mealplan.data.sync
 
+import android.os.Build
+import com.yoshi0311.mealplan.BuildConfig
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -19,8 +21,10 @@ class HttpError(val code: Int, message: String) : IOException(message)
 class SyncApi @Inject constructor(private val settings: SyncSettings) {
     fun push(body: JSONObject): JSONObject = call("POST", "/api/meal/push", body)
     fun pull(since: Long): JSONObject = call("GET", "/api/meal/pull?since=$since", null)
-    /** 버그 리포트·요청 하나. body 의 id 는 부르는 쪽이 지은 uuid(다시 보내도 서버에 한 줄) */
-    fun feedback(body: JSONObject): JSONObject = call("POST", "/api/meal/feedback", body)
+    /** 버그 리포트·요청 하나. id 는 부르는 쪽이 지은 uuid(다시 보내도 서버에 한 줄) */
+    fun feedback(id: String, isBug: Boolean, text: String): JSONObject = call("POST", "/api/meal/feedback",
+        JSONObject().put("id", id).put("kind", if (isBug) "bug" else "request").put("text", text)
+            .put("appVersion", BuildConfig.VERSION_NAME).put("device", "${Build.MODEL} · Android ${Build.VERSION.RELEASE}"))
 
     private fun call(method: String, path: String, body: JSONObject?): JSONObject {
         val pw = settings.password() ?: throw HttpError(401, "동기화 비밀번호가 없습니다")

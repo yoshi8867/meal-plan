@@ -48,33 +48,38 @@ class CalendarViewModel @Inject constructor(
         }
     }
 
-    val today: LocalDate = LocalDate.now()
-    val thisMonday: LocalDate = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    /** 앱을 켜 둔 채 자정을 넘길 수 있어, 화면이 다시 보일 때마다 [onResume] 으로 맞춘다 */
+    var today: LocalDate by mutableStateOf(LocalDate.now()); private set
+    val thisMonday: LocalDate get() = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
+    fun onResume() { today = LocalDate.now() }
+
+    /** 페이저의 가운데 쪽. 쪽 번호가 흔들리지 않게 뷰모델이 생길 때의 주에 묶어 둔다 */
+    private val anchorMonday: LocalDate = thisMonday
 
     /** date -> slot -> 카드들(ord 순). 범위 전체를 한 번에 구독 (카드 수가 작아 충분) */
     val cards: StateFlow<Map<String, Map<String, List<PlanCard>>>> =
-        repo.cards(thisMonday.minusWeeks(WEEKS_BACK.toLong()), thisMonday.plusWeeks(WEEKS_FWD.toLong() + 1))
+        repo.cards(anchorMonday.minusWeeks(WEEKS_BACK.toLong()), anchorMonday.plusWeeks(WEEKS_FWD.toLong() + 1))
             .map { list -> list.groupBy { it.date }.mapValues { (_, l) -> l.groupBy { it.slot }.mapValues { it.value.sortedBy { c -> c.ord } } } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
-    fun weekStart(page: Int): LocalDate = thisMonday.plusWeeks((page - WEEKS_BACK).toLong())
+    fun weekStart(page: Int): LocalDate = anchorMonday.plusWeeks((page - WEEKS_BACK).toLong())
 
     val showMemo get() = settings.showMemo
-
-    // ── 드래그 ──
-    val gridDrag = DragController(viewModelScope) { c, t -> moveWithUndo(c, t) }
 
     /** 상단 띠 문구 + 되돌리기 스냅샷 */
     var notice by mutableStateOf<String?>(null); private set
     var undo by mutableStateOf<Plan?>(null); private set
     private var noticeJob: Job? = null
 
-    private suspend fun moveWithUndo(c: PlanCard, t: DropTarget) {
-        val before = repo.snapshot(c.id)
-        repo.moveCard(c.id, LocalDate.parse(t.date), t.slot, t.index)
-        val d = LocalDate.parse(t.date)
-        undo = before
-        showNotice("${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 ${slotName(t.slot)}으로 옮겼습니다", 2500)
+    /** 격자에서 카드를 끌어다 놓음. 되돌릴 수 있게 옮기기 전 모습을 잡아 둔다 */
+    fun move(c: PlanCard, t: DropTarget) {
+        viewModelScope.launch {
+            val before = repo.snapshot(c.id)
+            val d = LocalDate.parse(t.date)
+            repo.moveCard(c.id, d, t.slot, t.index)
+            undo = before
+            showNotice("${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 ${slotName(t.slot)}으로 옮겼습니다", 2500)
+        }
     }
     fun undoMove() { val p = undo ?: return; undo = null; notice = null; viewModelScope.launch { repo.restore(p) } }
     fun showNotice(text: String, ms: Long) {

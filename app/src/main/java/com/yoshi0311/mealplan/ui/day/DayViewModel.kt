@@ -10,7 +10,7 @@ import com.yoshi0311.mealplan.data.MealRepository
 import com.yoshi0311.mealplan.data.Menu
 import com.yoshi0311.mealplan.data.MenuStat
 import com.yoshi0311.mealplan.data.PlanCard
-import com.yoshi0311.mealplan.ui.calendar.DragController
+import com.yoshi0311.mealplan.ui.calendar.DropTarget
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -20,7 +20,8 @@ import javax.inject.Inject
 /** 하루 입력 시트: 어느 날이 열려 있는지, 입력창·제안 띠·수정 중인 카드 */
 @HiltViewModel
 class DayViewModel @Inject constructor(private val repo: MealRepository, private val settings: AppSettings) : ViewModel() {
-    val drag = DragController(viewModelScope) { c, t -> repo.moveCard(c.id, LocalDate.parse(t.date), t.slot, t.index) }
+    /** 시트 안에서 카드를 끌어다 놓음 */
+    fun move(c: PlanCard, t: DropTarget) { viewModelScope.launch { repo.moveCard(c.id, LocalDate.parse(t.date), t.slot, t.index) } }
 
     var openDate by mutableStateOf<LocalDate?>(null); private set
     var query by mutableStateOf(""); private set
@@ -49,7 +50,7 @@ class DayViewModel @Inject constructor(private val repo: MealRepository, private
     fun open(date: LocalDate, slot: String? = null) { openDate = date; query = ""; editing = null; hits = emptyList(); showOld = false; picked = null; rolled = false; targetSlot = slot; refreshStats() }
     /** FAB "뭐 먹지?": 오늘 시트 + 하나 뽑기 */
     fun openAndPick(today: LocalDate) { open(today); pickRandom() }
-    fun close() { openDate = null; drag.cancel() }
+    fun close() { openDate = null }
 
     fun toggleFilter(out: Boolean) { filter = if (filter == out) null else out; if (showOld) showOldMenus() }
     private suspend fun oldMenus(fallback: Boolean): List<Menu> {

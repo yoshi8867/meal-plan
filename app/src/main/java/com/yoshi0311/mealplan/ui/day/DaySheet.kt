@@ -76,6 +76,7 @@ import com.yoshi0311.mealplan.ui.calendar.DAY_NAMES
 import com.yoshi0311.mealplan.ui.calendar.DragController
 import com.yoshi0311.mealplan.ui.calendar.InsertLine
 import com.yoshi0311.mealplan.ui.calendar.dragCard
+import com.yoshi0311.mealplan.ui.calendar.rememberDragController
 import com.yoshi0311.mealplan.ui.calendar.dropCell
 import com.yoshi0311.mealplan.ui.calendar.slotName
 import com.yoshi0311.mealplan.ui.common.OutSeg
@@ -95,8 +96,7 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: DayViewMod
     // 시트를 열 때는 키보드를 올리지 않는다(시트와 키보드가 따로 올라와 어색함). 카드 수정에 들어갈 때만 포커스
     // 메모만 있는 카드는 메모 입력창에 포커스
     LaunchedEffect(vm.editing?.id) { vm.editing?.let { if (it.menuId == null) memoTapped = true else focus.requestFocus() } }
-    val drag = vm.drag
-    drag.cards = mapOf(date.toString() to cards)
+    val drag = rememberDragController(mapOf(date.toString() to cards), vm::move)
     var origin by remember { mutableStateOf(Offset.Zero) }
     // 메모 버튼으로 열었을 때만 메모 입력창에 포커스(수정 진입으로 열린 경우는 이름 입력창에 둔다)
     ModalBottomSheet(onDismissRequest = vm::close, sheetState = sheet) {

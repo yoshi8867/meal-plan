@@ -1,106 +1,95 @@
 package com.yoshi0311.mealplan.ui.settings
 
-import android.content.Context
-import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.os.Process
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.yoshi0311.mealplan.BuildConfig
 import com.yoshi0311.mealplan.data.AppSettings
 import com.yoshi0311.mealplan.data.Backup
-import com.yoshi0311.mealplan.data.Release
-import com.yoshi0311.mealplan.data.Updater
 import com.yoshi0311.mealplan.data.sync.SyncApi
 import com.yoshi0311.mealplan.data.sync.SyncManager
 import com.yoshi0311.mealplan.data.sync.SyncSettings
-import com.yoshi0311.mealplan.ui.MainActivity
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import kotlinx.coroutines.withContext
 
+/** 설정 화면: 스위치 둘, 동기화 별명·비밀번호, 자료 옮기기, 버그·요청 보내기. 앱 업데이트는 UpdateViewModel */
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    val settings: AppSettings, val syncSettings: SyncSettings, private val sync: SyncManager,
-    @ApplicationContext private val ctx: Context, private val updater: Updater, private val backup: Backup,
-    private val api: SyncApi,
+    private val settings: AppSettings, private val syncSettings: SyncSettings, private val sync: SyncManager,
+    private val backup: Backup, private val api: SyncApi,
 ) : ViewModel() {
+    // ── 스위치 ──
+    var fillEmptyFirst by mutableStateOf(settings.fillEmptyFirst); private set
+    fun chooseFillEmptyFirst(v: Boolean) { fillEmptyFirst = v; settings.fillEmptyFirst = v }
+    val showMemo get() = settings.showMemo
+    fun chooseShowMemo(v: Boolean) { settings.showMemo = v }
+
+    // ── 동기화 ──
     val syncState = sync.state
-
-    /** 버그·요청 보내기. 글이 그대로면 초안 id 도 그대로라, 답을 못 받아 다시 눌러도 서버에 두 번 안 생긴다 */
-    val feedbackText = MutableStateFlow("")
-    val feedbackSending = MutableStateFlow(false)
-    val feedbackMessage = MutableStateFlow<String?>(null)
-    private var feedbackId = UUID.randomUUID().toString()
-
-    fun editFeedback(text: String) {
-        val t = text.take(FEEDBACK_MAX)
-        if (t == feedbackText.value) return
-        feedbackText.value = t
-        feedbackId = UUID.randomUUID().toString()
-    }
-
-    fun sendFeedback(isBug: Boolean) {
-        val text = feedbackText.value.trim()
-        if (text.isEmpty() || feedbackSending.value) return
-        feedbackSending.value = true; feedbackMessage.value = null
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching {
-                api.feedback(JSONObject().put("id", feedbackId).put("kind", if (isBug) "bug" else "request").put("text", text)
-                    .put("appVersion", BuildConfig.VERSION_NAME).put("device", "${Build.MODEL} · Android ${Build.VERSION.RELEASE}"))
-            }.onSuccess {
-                // 보내는 사이에 글을 고쳤으면(id 가 바뀜) 그 글은 지우지 않는다
-                if (feedbackText.value.trim() == text) editFeedback("")
-                feedbackMessage.value = "보냈습니다"
-            }.onFailure { feedbackMessage.value = "못 보냈습니다: ${it.message}" }
-            feedbackSending.value = false
-        }
-    }
-
-    /** 앱 업데이트·자료 옮기기 결과 한 줄 */
-    val message = MutableStateFlow<String?>(null)
-    val newRelease = MutableStateFlow<Release?>(null)
-    val busy = MutableStateFlow(false)
-    val hasBeforeUpdate get() = backup.beforeUpdate.isFile
-
-    /** 누를 때만 묻는다. 새 판이 있으면 newRelease 에 실어 확인 창을 띄운다 */
-    fun checkUpdate() = work { updater.check()?.also { newRelease.value = it } ?: run { message.value = "최신 버전입니다 (${BuildConfig.VERSION_NAME})" } }
-    fun installUpdate(r: Release) = work { newRelease.value = null; message.value = updater.install(r) }
-
-    fun exportData(uri: Uri) = work {
-        ctx.contentResolver.openOutputStream(uri)!!.use { backup.export(it) }
-        message.value = "자료를 내보냈습니다"
-    }
-
-    /** 고른 zip(없으면 업데이트 직전 사본)으로 갈아 끼우고 앱을 다시 켠다(열려 있던 DB·설정을 버리려고) */
-    fun importData(uri: Uri?) = work {
-        val err = if (uri == null) backup.beforeUpdate.inputStream().use { backup.import(it) }
-                  else ctx.contentResolver.openInputStream(uri)!!.use { backup.import(it) }
-        if (err != null) { message.value = err; return@work }
-        ctx.startActivity(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        Process.killProcess(Process.myPid())
-    }
-
-    private fun work(block: () -> Unit) {
-        if (busy.value) return
-        busy.value = true; message.value = null
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching(block).onFailure { message.value = "실패: ${it.message}" }
-            busy.value = false
-        }
-    }
+    var nick by mutableStateOf(syncSettings.nick); private set
+    var hasPassword by mutableStateOf(syncSettings.hasPassword); private set
 
     /** 별명·비밀번호 저장 후 바로 동기화. pw가 비어 있으면 저장돼 있던 비밀번호를 그대로 둔다 */
     fun saveSync(nick: String, pw: String) {
         syncSettings.nick = nick
         if (pw.isNotEmpty()) syncSettings.setPassword(pw)
+        this.nick = syncSettings.nick; hasPassword = syncSettings.hasPassword
         viewModelScope.launch { sync.syncNow() }
+    }
+
+    // ── 자료 옮기기 ──
+    /** 결과 한 줄 */
+    var message by mutableStateOf<String?>(null); private set
+    var busy by mutableStateOf(false); private set
+    val hasBeforeUpdate get() = backup.beforeUpdate.isFile
+
+    fun exportData(uri: Uri) = work { backup.exportTo(uri); "자료를 내보냈습니다" }
+
+    /** 고른 zip(없으면 업데이트 직전 사본)으로 갈아 끼우고 앱을 다시 켠다 */
+    fun importData(uri: Uri?) = work { backup.importFrom(uri) ?: run { backup.restartApp(); null } }
+
+    /** IO 스레드에서 하고, 돌려준 말(실패하면 까닭)을 [message] 에 싣는다 */
+    private fun work(block: () -> String?) {
+        if (busy) return
+        busy = true; message = null
+        viewModelScope.launch {
+            val msg = withContext(Dispatchers.IO) { runCatching(block).getOrElse { "실패: ${it.message}" } }
+            message = msg; busy = false
+        }
+    }
+
+    // ── 버그·요청 보내기 ──
+    /** 글이 그대로면 초안 id 도 그대로라, 답을 못 받아 다시 눌러도 서버에 두 번 안 생긴다 */
+    var feedbackText by mutableStateOf(""); private set
+    var feedbackSending by mutableStateOf(false); private set
+    var feedbackMessage by mutableStateOf<String?>(null); private set
+    private var feedbackId = UUID.randomUUID().toString()
+
+    fun editFeedback(text: String) {
+        val t = text.take(FEEDBACK_MAX)
+        if (t == feedbackText) return
+        feedbackText = t
+        feedbackId = UUID.randomUUID().toString()
+    }
+
+    fun sendFeedback(isBug: Boolean) {
+        val text = feedbackText.trim()
+        if (text.isEmpty() || feedbackSending) return
+        feedbackSending = true; feedbackMessage = null
+        val id = feedbackId
+        viewModelScope.launch {
+            val sent = withContext(Dispatchers.IO) { runCatching { api.feedback(id, isBug, text) } }
+            // 보내는 사이에 글을 고쳤으면(id 가 바뀜) 그 글은 지우지 않는다
+            if (sent.isSuccess && feedbackText.trim() == text) editFeedback("")
+            feedbackMessage = sent.fold({ "보냈습니다" }, { "못 보냈습니다: ${it.message}" })
+            feedbackSending = false
+        }
     }
 }
 

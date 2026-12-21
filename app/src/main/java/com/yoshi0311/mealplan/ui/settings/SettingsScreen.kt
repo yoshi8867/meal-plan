@@ -24,6 +24,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
+import com.yoshi0311.mealplan.ui.update.UpdateViewModel
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -45,9 +47,8 @@ import java.time.format.DateTimeFormatter
 private val TIME_FMT = DateTimeFormatter.ofPattern("M월 d일 HH:mm")
 
 @Composable
-fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(vm: SettingsViewModel = hiltViewModel(), update: UpdateViewModel = hiltViewModel()) {
     val mc = LocalMealColors.current
-    var fill by remember { mutableStateOf(vm.settings.fillEmptyFirst) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).imePadding()) {
         Text("설정", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -55,17 +56,17 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
                 Text("빈 칸 먼저 채우기", fontSize = 15.sp)
                 Text("켜면 점심이 비었을 때 점심에, 아니면 저녁에. 꺼져 있으면 항상 저녁 끝에 추가", fontSize = 12.sp, color = mc.mute)
             }
-            Switch(checked = fill, onCheckedChange = { fill = it; vm.settings.fillEmptyFirst = it })
+            Switch(checked = vm.fillEmptyFirst, onCheckedChange = vm::chooseFillEmptyFirst)
         }
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("카드에 메모 보이기", fontSize = 15.sp)
                 Text("켜면 메뉴 이름 아래에 메모가 보입니다. 끄면 말풍선 표시만", fontSize = 12.sp, color = mc.mute)
             }
-            Switch(checked = vm.settings.showMemo, onCheckedChange = { vm.settings.showMemo = it })
+            Switch(checked = vm.showMemo, onCheckedChange = vm::chooseShowMemo)
         }
         SyncSection(vm)
-        UpdateSection(vm)
+        UpdateSection(vm, update)
         FeedbackSection(vm)
     }
 }
@@ -74,9 +75,9 @@ fun SettingsScreen(vm: SettingsViewModel = hiltViewModel()) {
 @Composable
 private fun FeedbackSection(vm: SettingsViewModel) {
     val mc = LocalMealColors.current
-    val text by vm.feedbackText.collectAsStateWithLifecycle()
-    val sending by vm.feedbackSending.collectAsStateWithLifecycle()
-    val msg by vm.feedbackMessage.collectAsStateWithLifecycle()
+    val text = vm.feedbackText
+    val sending = vm.feedbackSending
+    val msg = vm.feedbackMessage
     var isBug by remember { mutableStateOf(true) }
 
     Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,11 +103,14 @@ private fun FeedbackSection(vm: SettingsViewModel) {
 
 /** 앱 업데이트(누를 때만 GitHub 에서 찾는다) + 자료 내보내기/들여오기 */
 @Composable
-private fun UpdateSection(vm: SettingsViewModel) {
+private fun UpdateSection(vm: SettingsViewModel, update: UpdateViewModel) {
     val mc = LocalMealColors.current
-    val busy by vm.busy.collectAsStateWithLifecycle()
-    val msg by vm.message.collectAsStateWithLifecycle()
-    val newRelease by vm.newRelease.collectAsStateWithLifecycle()
+    val busy = vm.busy || update.busy
+    // 달력과 같은 뷰모델이라, 여기서 본 결과가 달력의 안내 띠에 또 뜨지 않게 나갈 때 비운다
+    DisposableEffect(Unit) { onDispose { update.resultShown() } }
+    val msg = update.result ?: vm.message
+    /** 「앱 업데이트」를 누른 뒤에만 새 버전 창을 띄운다 */
+    var askUpdate by remember { mutableStateOf(false) }
     var confirmImport by remember { mutableStateOf<Uri?>(null) }
     var confirmRestore by remember { mutableStateOf(false) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { if (it != null) vm.exportData(it) }
@@ -115,7 +119,7 @@ private fun UpdateSection(vm: SettingsViewModel) {
     Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("앱 업데이트", fontSize = 15.sp)
         Text("지금 버전 ${BuildConfig.VERSION_NAME}. 새 버전이 있으면 달력 오른쪽 위에도 표시가 뜹니다. 덮어 까므로 식단·설정·동기화는 그대로 남고, 설치 직전에 자료 사본을 하나 만들어 둡니다.", fontSize = 12.sp, color = mc.mute)
-        OutlinedButton(onClick = { vm.checkUpdate() }, enabled = !busy) { Text(if (busy) "하는 중…" else "앱 업데이트") }
+        OutlinedButton(onClick = { askUpdate = true; update.check() }, enabled = !busy) { Text(if (busy) "하는 중…" else "앱 업데이트") }
 
         Text("자료 옮기기", fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp))
         Text("식단 DB와 설정을 zip 하나로 내보내고 들여옵니다. 동기화 비밀번호는 담지 않습니다.", fontSize = 12.sp, color = mc.mute)
@@ -127,13 +131,13 @@ private fun UpdateSection(vm: SettingsViewModel) {
         msg?.let { Text(it, fontSize = 12.sp, color = mc.mute) }
     }
 
-    newRelease?.let { r ->
+    update.newRelease?.takeIf { askUpdate && !update.busy }?.let { r ->
         AlertDialog(
-            onDismissRequest = { vm.newRelease.value = null },
+            onDismissRequest = { askUpdate = false },
             title = { Text("새 버전 ${r.name}") },
             text = { Text(r.dialogText + "\n\n받아서 서명을 확인한 뒤 설치 화면을 띄웁니다.") },
-            confirmButton = { TextButton(onClick = { vm.installUpdate(r) }) { Text("받아서 설치") } },
-            dismissButton = { TextButton(onClick = { vm.newRelease.value = null }) { Text("나중에") } },
+            confirmButton = { TextButton(onClick = { askUpdate = false; update.install() }) { Text("받아서 설치") } },
+            dismissButton = { TextButton(onClick = { askUpdate = false }) { Text("나중에") } },
         )
     }
     if (confirmImport != null || confirmRestore) {
@@ -152,9 +156,9 @@ private fun UpdateSection(vm: SettingsViewModel) {
 private fun SyncSection(vm: SettingsViewModel) {
     val mc = LocalMealColors.current
     val state by vm.syncState.collectAsStateWithLifecycle()
-    var nick by remember { mutableStateOf(vm.syncSettings.nick) }
+    var nick by remember { mutableStateOf(vm.nick) }
     var pw by remember { mutableStateOf("") }
-    var hasPw by remember { mutableStateOf(vm.syncSettings.hasPassword) }
+    val hasPw = vm.hasPassword
 
     Column(Modifier.fillMaxWidth().padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("동기화", fontSize = 15.sp)
@@ -167,8 +171,8 @@ private fun SyncSection(vm: SettingsViewModel) {
             modifier = Modifier.fillMaxWidth(),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = { vm.saveSync(nick, pw); pw = ""; hasPw = true }, enabled = !state.running && nick.isNotBlank() && (pw.isNotEmpty() || hasPw)) {
-                Text(if (pw.isNotEmpty() || nick.trim() != vm.syncSettings.nick) "저장하고 동기화" else "지금 동기화")
+            Button(onClick = { vm.saveSync(nick, pw); pw = "" }, enabled = !state.running && nick.isNotBlank() && (pw.isNotEmpty() || hasPw)) {
+                Text(if (pw.isNotEmpty() || nick.trim() != vm.nick) "저장하고 동기화" else "지금 동기화")
             }
             val err = state.error
             when {

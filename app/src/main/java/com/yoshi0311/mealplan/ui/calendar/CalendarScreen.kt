@@ -68,6 +68,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yoshi0311.mealplan.R
 import com.yoshi0311.mealplan.data.PlanCard
@@ -86,11 +87,11 @@ private val HalfPage = object : PageSize {
 @Composable
 fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = hiltViewModel(), update: UpdateViewModel = hiltViewModel()) {
     val cards by vm.cards.collectAsStateWithLifecycle()
-    val drag = vm.gridDrag
-    drag.cards = cards
+    val drag = rememberDragController(cards, vm::move)
     day.openDate?.let { d -> DaySheet(d, cards[d.toString()].orEmpty(), day) }
     val pager = rememberPagerState(initialPage = WEEKS_BACK) { WEEKS_BACK + WEEKS_FWD + 1 }
     LaunchedEffect(Unit) { vm.refresh() } // 달력에 들어올 때마다 조용히 한 번 맞춘다
+    LifecycleResumeEffect(Unit) { vm.onResume(); onPauseOrDispose {} } // 자정을 넘겼으면 "오늘"을 옮긴다
     // 설치를 시도한 결과는 달력의 안내 띠로 보여 준다
     LaunchedEffect(update.result) { update.result?.let { vm.showNotice(it, 4000); update.resultShown() } }
     val monthOf = vm.weekStart(pager.currentPage).plusDays(3)
@@ -141,11 +142,11 @@ private fun RowScope.UpdateButton(vm: UpdateViewModel) {
             r.message.ifBlank { UPDATE_MESSAGE }, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             color = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.padding(start = 8.dp).clip(BubbleShape).background(MaterialTheme.colorScheme.primary)
-                .clickable(enabled = !vm.updating) { ask = true }.padding(start = 9.dp, end = 15.dp, top = 5.dp, bottom = 5.dp),
+                .clickable(enabled = !vm.busy) { ask = true }.padding(start = 9.dp, end = 15.dp, top = 5.dp, bottom = 5.dp),
         )
     }
     if (r == null) return
-    IconButton(onClick = { ask = true }, enabled = !vm.updating) {
+    IconButton(onClick = { ask = true }, enabled = !vm.busy) {
         Icon(painterResource(R.drawable.ic_download), contentDescription = "새 버전 ${r.name} 업데이트", tint = MaterialTheme.colorScheme.primary)
     }
     if (ask) AlertDialog(
