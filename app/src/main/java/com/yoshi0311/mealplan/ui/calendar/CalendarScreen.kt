@@ -73,7 +73,9 @@ import com.yoshi0311.mealplan.R
 import com.yoshi0311.mealplan.data.PlanCard
 import com.yoshi0311.mealplan.data.Slot
 import com.yoshi0311.mealplan.ui.day.DaySheet
+import com.yoshi0311.mealplan.ui.day.DayViewModel
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
+import com.yoshi0311.mealplan.ui.update.UpdateViewModel
 import java.time.LocalDate
 
 /** 한 페이지 = 한 주 = 화면 절반. 두 주가 보이고 한 주씩 스냅 */
@@ -82,13 +84,15 @@ private val HalfPage = object : PageSize {
 }
 
 @Composable
-fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
+fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = hiltViewModel(), update: UpdateViewModel = hiltViewModel()) {
     val cards by vm.cards.collectAsStateWithLifecycle()
     val drag = vm.gridDrag
     drag.cards = cards
-    vm.openDate?.let { d -> DaySheet(d, cards[d.toString()].orEmpty(), vm) }
+    day.openDate?.let { d -> DaySheet(d, cards[d.toString()].orEmpty(), day) }
     val pager = rememberPagerState(initialPage = WEEKS_BACK) { WEEKS_BACK + WEEKS_FWD + 1 }
     LaunchedEffect(Unit) { vm.refresh() } // 달력에 들어올 때마다 조용히 한 번 맞춘다
+    // 설치를 시도한 결과는 달력의 안내 띠로 보여 준다
+    LaunchedEffect(update.result) { update.result?.let { vm.showNotice(it, 4000); update.resultShown() } }
     val monthOf = vm.weekStart(pager.currentPage).plusDays(3)
     var rootOrigin by remember { mutableStateOf(Offset.Zero) }
 
@@ -98,15 +102,15 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("뭐먹", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("  ${monthOf.monthValue}월", style = MaterialTheme.typography.bodySmall, color = LocalMealColors.current.mute)
-                UpdateButton(vm)
+                UpdateButton(update)
                 SyncButton(vm)
             }
             VerticalPager(state = pager, pageSize = HalfPage, beyondViewportPageCount = 1, userScrollEnabled = !drag.active, modifier = Modifier.weight(1f)) { page ->
-                WeekPage(vm.weekStart(page), vm.thisMonday, vm.today, cards, drag, vm::open)
+                WeekPage(vm.weekStart(page), vm.thisMonday, vm.today, cards, drag, day::open)
             }
         }
         ExtendedFloatingActionButton(
-            onClick = vm::openAndPick,
+            onClick = { day.openAndPick(vm.today) },
             icon = { Icon(painterResource(R.drawable.ic_dice), contentDescription = null) },
             text = { Text("뭐먹") },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
@@ -127,10 +131,9 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel()) {
     }
 }
 
-/** 지금 동기화. 도는 동안 아이콘이 돌고, 실패한 상태면 빨갛게 */
 /** 새 버전이 있을 때만 말풍선과 단추가 보인다(없으면 빈 자리만). 누르면 고친 것·용량을 보여 주고 받아서 설치한다 */
 @Composable
-private fun RowScope.UpdateButton(vm: CalendarViewModel) {
+private fun RowScope.UpdateButton(vm: UpdateViewModel) {
     val r = vm.newRelease
     var ask by remember { mutableStateOf(false) }
     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
@@ -149,7 +152,7 @@ private fun RowScope.UpdateButton(vm: CalendarViewModel) {
         onDismissRequest = { ask = false },
         title = { Text("새 버전 ${r.name}") },
         text = { Text(r.dialogText + "\n\n받아서 서명을 확인한 뒤 설치 화면을 띄웁니다. 식단·설정은 그대로 남습니다.") },
-        confirmButton = { TextButton(onClick = { ask = false; vm.installUpdate() }) { Text("받아서 설치") } },
+        confirmButton = { TextButton(onClick = { ask = false; vm.install() }) { Text("받아서 설치") } },
         dismissButton = { TextButton(onClick = { ask = false }) { Text("나중에") } },
     )
 }
@@ -165,6 +168,7 @@ private val BubbleShape = GenericShape { size, _ ->
     moveTo(body, size.height / 2 - tail); lineTo(size.width, size.height / 2); lineTo(body, size.height / 2 + tail); close()
 }
 
+/** 지금 동기화. 도는 동안 아이콘이 돌고, 실패한 상태면 빨갛게 */
 @Composable
 private fun SyncButton(vm: CalendarViewModel) {
     val state by vm.syncState.collectAsStateWithLifecycle()

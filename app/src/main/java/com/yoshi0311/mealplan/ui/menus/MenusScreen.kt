@@ -31,38 +31,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import com.yoshi0311.mealplan.R
 import com.yoshi0311.mealplan.data.hangulMatch
-import com.yoshi0311.mealplan.data.MealRepository
 import com.yoshi0311.mealplan.data.Menu
 import com.yoshi0311.mealplan.data.MenuStat
 import com.yoshi0311.mealplan.ui.common.OutSeg
 import com.yoshi0311.mealplan.ui.common.menuInfo
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
-import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
-import javax.inject.Inject
-
-data class MenuRow(val menu: Menu, val stat: MenuStat?)
-
-@HiltViewModel
-class MenusViewModel @Inject constructor(private val repo: MealRepository) : ViewModel() {
-    val rows = combine(repo.menus(), repo.stats()) { menus, stats ->
-        val st = stats.associateBy { it.menuId }
-        menus.map { MenuRow(it, st[it.id]) }.sortedWith(compareByDescending<MenuRow> { it.stat?.lastDate ?: "" }.thenBy { it.menu.name })
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    fun save(id: Int?, name: String, isOut: Boolean) = viewModelScope.launch {
-        if (id == null) repo.upsertMenu(name, isOut, setDefault = true) else repo.renameMenu(id, name, isOut)
-    }
-    fun delete(id: Int) = viewModelScope.launch { repo.deleteMenu(id) }
-}
 
 /** 메뉴 pool: 최근 먹은 순. 탭 → 수정 다이얼로그, + → 새 메뉴 */
 @Composable

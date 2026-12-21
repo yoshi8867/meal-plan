@@ -72,7 +72,6 @@ import com.yoshi0311.mealplan.data.Menu
 import com.yoshi0311.mealplan.data.MenuStat
 import com.yoshi0311.mealplan.data.PlanCard
 import com.yoshi0311.mealplan.data.Slot
-import com.yoshi0311.mealplan.ui.calendar.CalendarViewModel
 import com.yoshi0311.mealplan.ui.calendar.DAY_NAMES
 import com.yoshi0311.mealplan.ui.calendar.DragController
 import com.yoshi0311.mealplan.ui.calendar.InsertLine
@@ -87,7 +86,7 @@ import java.time.temporal.ChronoUnit
 /** 그날 점심/저녁 칸(스크롤) + 자동완성 띠 + 입력 행(고정) */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarViewModel) {
+fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: DayViewModel) {
     val mc = LocalMealColors.current
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focus = remember { FocusRequester() }
@@ -96,7 +95,7 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: CalendarVi
     // 시트를 열 때는 키보드를 올리지 않는다(시트와 키보드가 따로 올라와 어색함). 카드 수정에 들어갈 때만 포커스
     // 메모만 있는 카드는 메모 입력창에 포커스
     LaunchedEffect(vm.editing?.id) { vm.editing?.let { if (it.menuId == null) memoTapped = true else focus.requestFocus() } }
-    val drag = vm.sheetDrag
+    val drag = vm.drag
     drag.cards = mapOf(date.toString() to cards)
     var origin by remember { mutableStateOf(Offset.Zero) }
     // 메모 버튼으로 열었을 때만 메모 입력창에 포커스(수정 진입으로 열린 경우는 이름 입력창에 둔다)
@@ -176,7 +175,7 @@ private fun FieldBox(text: String, placeholder: String, interaction: MutableInte
 
 /** 점심 또는 저녁 칸: 카드 세로 목록 + 드롭 대상 */
 @Composable
-private fun SlotBox(date: String, slot: String, cards: List<PlanCard>, drag: DragController, vm: CalendarViewModel) {
+private fun SlotBox(date: String, slot: String, cards: List<PlanCard>, drag: DragController, vm: DayViewModel) {
     val mc = LocalMealColors.current
     val haptic = LocalHapticFeedback.current
     val target = drag.target?.takeIf { it.date == date && it.slot == slot }
@@ -219,7 +218,7 @@ private val CHIP_H = 34.dp
 
 /** 한 줄 띠: 수정 중이면 삭제·취소, 입력 중이면 자동완성, 비었으면 제안(ROADMAP 8) */
 @Composable
-private fun Strip(vm: CalendarViewModel) {
+private fun Strip(vm: DayViewModel) {
     val mc = LocalMealColors.current
     // 수정 중의 삭제·취소는 오른쪽에 붙인다
     LazyRow(Modifier.fillMaxWidth().height(CHIP_H), horizontalArrangement = Arrangement.spacedBy(6.dp, if (vm.editing != null) Alignment.End else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
