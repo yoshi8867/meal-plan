@@ -1,12 +1,19 @@
 package com.yoshi0311.mealplan.ui.calendar
 
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -66,7 +73,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material3.LocalTextStyle
@@ -89,11 +95,6 @@ import com.yoshi0311.mealplan.ui.theme.LocalMealColors
 import com.yoshi0311.mealplan.ui.update.UpdateViewModel
 import java.time.LocalDate
 
-/** 한 페이지 = 한 주 = 화면 절반. 두 주가 보이고 한 주씩 스냅 */
-private val HalfPage = object : PageSize {
-    override fun Density.calculateMainAxisPageSize(availableSpace: Int, pageSpacing: Int) = (availableSpace - pageSpacing) / 2
-}
-
 @Composable
 fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = hiltViewModel(), update: UpdateViewModel = hiltViewModel()) {
     val cards by vm.cards.collectAsStateWithLifecycle()
@@ -101,10 +102,10 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
     day.openDate?.let { d -> DaySheet(d, cards[d.toString()].orEmpty(), day) }
     val pager = rememberPagerState(initialPage = WEEKS_BACK) { WEEKS_BACK + WEEKS_FWD + 1 }
     LaunchedEffect(Unit) { vm.refresh() } // 달력에 들어올 때마다 조용히 한 번 맞춘다
-    // 먹고 싶은 것 패널: 단추를 눌러야 열린다. 열리면 아래 주 자리를 차지하고 달력은 한 주만 보인다(넘겨서 주를 맞춘다)
+    // 먹고 싶은 것 패널: 단추를 눌러야 열린다. 열리면 아래 주를 덮어 달력은 한 주만 보인다(넘겨서 주를 맞춘다)
     var wishOpen by rememberSaveable { mutableStateOf(false) }
-    var food by remember { mutableIntStateOf(FOOD_ICONS.random()) } // 단추의 먹거리 그림은 볼 때마다 바뀐다
-    LifecycleResumeEffect(Unit) { vm.onResume(); food = FOOD_ICONS.random(); onPauseOrDispose {} } // 자정을 넘겼으면 "오늘"을 옮긴다
+    var food by remember { mutableIntStateOf(foodDeck.next()) } // 단추의 먹거리 그림은 볼 때마다 바뀐다
+    LifecycleResumeEffect(Unit) { vm.onResume(); food = foodDeck.next(); onPauseOrDispose {} } // 자정을 넘겼으면 "오늘"을 옮긴다
     // 설치를 시도한 결과는 달력의 안내 띠로 보여 준다
     LaunchedEffect(update.result) { update.result?.let { vm.showNotice(it, 4000); update.resultShown() } }
     val monthOf = vm.weekStart(pager.currentPage).plusDays(3)
@@ -119,12 +120,23 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
                 UpdateButton(update)
                 SyncButton(vm)
             }
-            VerticalPager(state = pager, pageSize = if (wishOpen) PageSize.Fill else HalfPage, beyondViewportPageCount = 1, userScrollEnabled = !drag.active, modifier = Modifier.weight(1f)) { page ->
-                WeekPage(vm.weekStart(page), vm.thisMonday, vm.today, cards, drag, day::open)
+            BoxWithConstraints(Modifier.weight(1f)) {
+                // 한 주 = 화면 절반. 패널이 열려 한 주만 보일 때는 아래를 반만큼 비워 마지막 주도 위 칸까지 올라오게 한다
+                val half = maxHeight / 2
+                VerticalPager(state = pager, pageSize = PageSize.Fixed(half), contentPadding = PaddingValues(bottom = if (wishOpen) half else 0.dp),
+                    beyondViewportPageCount = 1, userScrollEnabled = !drag.active, modifier = Modifier.fillMaxSize()) { page ->
+                    WeekPage(vm.weekStart(page), vm.thisMonday, vm.today, cards, drag, day::open)
+                }
+                // 패널은 아래 주 위로 밀려 올라와 덮는다. 바탕을 깔아 밑의 주가 비치거나 눌리지 않게 한다
+                androidx.compose.animation.AnimatedVisibility(wishOpen, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f),
+                    enter = slideInVertically(tween(260)) { it } + fadeIn(tween(160)), exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(200))) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {}) {
+                        WishPanel(cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty(), drag, onOpen = day::openWish, onPickToday = { day.openAndPick(vm.today) }, modifier = Modifier.fillMaxSize())
+                    }
+                }
             }
-            if (wishOpen) WishPanel(cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty(), drag, onOpen = day::openWish, onPickToday = { day.openAndPick(vm.today) }, modifier = Modifier.weight(1f))
         }
-        FoodButton(food, if (wishOpen) "닫기" else "뭐먹", Modifier.align(Alignment.BottomEnd).padding(12.dp)) { wishOpen = !wishOpen; food = FOOD_ICONS.random() }
+        FoodButton(food, if (wishOpen) "닫기" else "뭐먹", Modifier.align(Alignment.BottomEnd).padding(12.dp)) { wishOpen = !wishOpen; food = foodDeck.next() }
         // 드래그 안내 띠 / 옮긴 뒤 되돌리기
         val noticeText = when {
             drag.active -> drag.target?.let { t -> val d = LocalDate.parse(t.date); if (t.date == WISH_DATE) "먹고 싶은 것으로" else "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 · ${slotName(t.slot)} ${t.index + 1}번째" } ?: "놓을 칸으로 끌어가세요"
