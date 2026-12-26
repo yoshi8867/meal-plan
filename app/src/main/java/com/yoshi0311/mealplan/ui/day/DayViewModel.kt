@@ -50,7 +50,7 @@ class DayViewModel @Inject constructor(private val repo: MealRepository, private
 
     /** slot = 격자에서 탭한 칸. 그 칸이 추가 대상으로 선택된 채 열린다(null이면 설정의 기본 규칙) */
     fun open(date: LocalDate, slot: String? = null) { openDate = date; query = ""; editing = null; hits = emptyList(); showOld = false; picked = null; rolled = false; targetSlot = slot; refreshStats() }
-    /** 먹고 싶은 것 목록을 시트로 연다(추가·수정·삭제는 날짜 시트와 같은 화면) */
+    /** 위시리스트 목록을 시트로 연다(추가·수정·삭제는 날짜 시트와 같은 화면) */
     fun openWish() = open(LocalDate.parse(WISH_DATE), Slot.LUNCH)
     /** "오늘 뽑기": 오늘 시트 + 하나 뽑기 */
     fun openAndPick(today: LocalDate) { open(today); pickRandom() }

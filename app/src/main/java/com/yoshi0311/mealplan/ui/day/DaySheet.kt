@@ -105,8 +105,8 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: DayViewMod
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 // 카드가 많으면 이 부분만 스크롤. 아래 띠·입력 행은 제 높이를 지킨다
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    val wish = date.toString() == WISH_DATE // 먹고 싶은 것 목록: 끼니 구분 없이 한 칸
-                    Text(if (wish) "먹고 싶은 것" else "${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}/${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    val wish = date.toString() == WISH_DATE // 위시리스트 목록: 끼니 구분 없이 한 칸
+                    Text(if (wish) "위시리스트" else "${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}/${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
                     if (wish) SlotBox(date.toString(), Slot.LUNCH, cards[Slot.LUNCH].orEmpty(), drag, vm, label = null)
                     else for (slot in listOf(Slot.LUNCH, Slot.DINNER)) SlotBox(date.toString(), slot, cards[slot].orEmpty(), drag, vm)

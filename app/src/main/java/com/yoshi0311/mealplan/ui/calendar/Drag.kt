@@ -53,7 +53,7 @@ class DragController(private val wishPanel: Boolean = false) {
 
     private fun compute(): DropTarget? {
         val c = card ?: return null
-        // 달력의 먹고 싶은 것 패널(wishPanel)은 아래쪽을 덮으므로 먼저 본다. 거기선 자리 없이 맨 끝에 붙는다
+        // 달력의 위시리스트 패널(wishPanel)은 아래쪽을 덮으므로 먼저 본다. 거기선 자리 없이 맨 끝에 붙는다
         if (wishPanel && cellBounds[WISH_CELL]?.contains(pos) == true)
             return DropTarget(WISH_DATE, Slot.LUNCH, cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty().count { it.id != c.id })
         val (key, _) = cellBounds.entries.firstOrNull { it.value.contains(pos) } ?: return null

@@ -102,7 +102,7 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
     day.openDate?.let { d -> DaySheet(d, cards[d.toString()].orEmpty(), day) }
     val pager = rememberPagerState(initialPage = WEEKS_BACK) { WEEKS_BACK + WEEKS_FWD + 1 }
     LaunchedEffect(Unit) { vm.refresh() } // 달력에 들어올 때마다 조용히 한 번 맞춘다
-    // 먹고 싶은 것 패널: 단추를 눌러야 열린다. 열리면 아래 주를 덮어 달력은 한 주만 보인다(넘겨서 주를 맞춘다)
+    // 위시리스트 패널: 단추를 눌러야 열린다. 열리면 아래 주를 덮어 달력은 한 주만 보인다(넘겨서 주를 맞춘다)
     var wishOpen by rememberSaveable { mutableStateOf(false) }
     var food by remember { mutableIntStateOf(foodDeck.next()) } // 단추의 먹거리 그림은 볼 때마다 바뀐다
     LifecycleResumeEffect(Unit) { vm.onResume(); food = foodDeck.next(); onPauseOrDispose {} } // 자정을 넘겼으면 "오늘"을 옮긴다
@@ -139,7 +139,7 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
         FoodButton(food, if (wishOpen) "닫기" else "뭐먹", Modifier.align(Alignment.BottomEnd).padding(12.dp)) { wishOpen = !wishOpen; food = foodDeck.next() }
         // 드래그 안내 띠 / 옮긴 뒤 되돌리기
         val noticeText = when {
-            drag.active -> drag.target?.let { t -> val d = LocalDate.parse(t.date); if (t.date == WISH_DATE) "먹고 싶은 것으로" else "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 · ${slotName(t.slot)} ${t.index + 1}번째" } ?: "놓을 칸으로 끌어가세요"
+            drag.active -> drag.target?.let { t -> val d = LocalDate.parse(t.date); if (t.date == WISH_DATE) "위시리스트로" else "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 · ${slotName(t.slot)} ${t.index + 1}번째" } ?: "놓을 칸으로 끌어가세요"
             else -> vm.notice
         }
         if (noticeText != null) Notice(noticeText, if (!drag.active && vm.undo != null) vm::undoMove else null, Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
@@ -154,14 +154,14 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
 }
 
 /**
- * 먹고 싶은 것 패널을 여닫는 단추. 바탕 없이 먹거리 그림만 띄우고(그림 모양대로 그림자) 아래에 작은 글자 딱지를 단다.
+ * 위시리스트 패널을 여닫는 단추. 바탕 없이 먹거리 그림만 띄우고(그림 모양대로 그림자) 아래에 작은 글자 딱지를 단다.
  * 그림이 컬러라 단추 바탕색은 뺐다.
  */
 @Composable
 private fun FoodButton(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val mc = LocalMealColors.current
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "먹고 싶은 것", role = Role.Button, onClick = onClick).padding(4.dp),
+        modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "위시리스트", role = Role.Button, onClick = onClick).padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box {

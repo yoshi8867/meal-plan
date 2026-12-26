@@ -14,7 +14,7 @@ class MealRepository @Inject constructor(
     private val sync: SyncManager,
 ) {
     fun cards(from: LocalDate, to: LocalDate): Flow<List<PlanCard>> = planDao.observeCards(from.toString(), to.toString())
-    /** 먹고 싶은 것 목록 */
+    /** 위시리스트 목록 */
     fun wishes(): Flow<List<PlanCard>> = planDao.observeDay(WISH_DATE)
     fun menus(): Flow<List<Menu>> = menuDao.observeAll()
     fun stats(): Flow<List<MenuStat>> = planDao.observeStats(LocalDate.now().toString())

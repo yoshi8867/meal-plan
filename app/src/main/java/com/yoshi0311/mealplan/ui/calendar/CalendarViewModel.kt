@@ -61,7 +61,7 @@ class CalendarViewModel @Inject constructor(
     /** date -> slot -> 카드들(ord 순). 범위 전체를 한 번에 구독 (카드 수가 작아 충분) */
     val cards: StateFlow<Map<String, Map<String, List<PlanCard>>>> =
         repo.cards(anchorMonday.minusWeeks(WEEKS_BACK.toLong()), anchorMonday.plusWeeks(WEEKS_FWD.toLong() + 1))
-            .combine(repo.wishes()) { cards, wishes -> cards + wishes } // 먹고 싶은 것은 WISH_DATE 칸으로 같이 싣는다
+            .combine(repo.wishes()) { cards, wishes -> cards + wishes } // 위시리스트은 WISH_DATE 칸으로 같이 싣는다
             .map { list -> list.groupBy { it.date }.mapValues { (_, l) -> l.groupBy { it.slot }.mapValues { it.value.sortedBy { c -> c.ord } } } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
@@ -81,7 +81,7 @@ class CalendarViewModel @Inject constructor(
             val d = LocalDate.parse(t.date)
             repo.moveCard(c.id, d, t.slot, t.index)
             undo = before
-            showNotice(if (t.date == WISH_DATE) "먹고 싶은 것으로 옮겼습니다" else "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 ${slotName(t.slot)}으로 옮겼습니다", 2500)
+            showNotice(if (t.date == WISH_DATE) "위시리스트로 옮겼습니다" else "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 ${slotName(t.slot)}으로 옮겼습니다", 2500)
         }
     }
     fun undoMove() { val p = undo ?: return; undo = null; notice = null; viewModelScope.launch { repo.restore(p) } }
