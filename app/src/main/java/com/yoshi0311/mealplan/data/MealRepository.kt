@@ -115,7 +115,11 @@ class MealRepository @Inject constructor(
 
     /** 되돌리기용 스냅샷: 카드 하나의 위치 */
     suspend fun snapshot(id: Int): Plan? = planDao.byId(id)
-    suspend fun restore(p: Plan) = moveCard(p.id, LocalDate.parse(p.date), p.slot, p.ord)
+    suspend fun restore(p: Plan) {
+        // 지운 카드를 되돌리는 것이면 먼저 살린 뒤 제자리로 끼운다
+        planDao.byId(p.id)?.takeIf { it.isDeleted }?.let { planDao.update(it.copy(isDeleted = false, syncStatus = SyncStatus.PENDING, localUpdatedAt = now())) }
+        moveCard(p.id, LocalDate.parse(p.date), p.slot, p.ord)
+    }
 
     private fun now() = System.currentTimeMillis()
 }

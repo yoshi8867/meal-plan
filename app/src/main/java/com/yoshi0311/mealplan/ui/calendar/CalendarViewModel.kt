@@ -78,13 +78,21 @@ class CalendarViewModel @Inject constructor(
     fun move(c: PlanCard, t: DropTarget) {
         viewModelScope.launch {
             val before = repo.snapshot(c.id)
+            if (t.date == TRASH_DATE) { // 휴지통에 놓음: 지우되 되돌릴 수 있게
+                repo.deleteCard(c.id)
+                undo = before
+                showNotice("${c.name.ifBlank { "카드" }} 삭제했습니다", 4000)
+                return@launch
+            }
             val d = LocalDate.parse(t.date)
             repo.moveCard(c.id, d, t.slot, t.index)
             undo = before
-            showNotice(if (t.date == WISH_DATE) "위시리스트로 옮겼습니다" else "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 ${slotName(t.slot)}으로 옮겼습니다", 2500)
+            showNotice(if (t.date == WISH_DATE) (if (c.date == WISH_DATE) "위시리스트 순서를 바꿨습니다" else "위시리스트로 옮겼습니다") else "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 ${slotName(t.slot)}으로 옮겼습니다", 2500)
         }
     }
     fun undoMove() { val p = undo ?: return; undo = null; notice = null; viewModelScope.launch { repo.restore(p) } }
+    /** 안내 한 줄. 되돌리기가 떠 있는 동안에는 그 띠를 덮지 않는다 */
+    fun hint(text: String) { if (undo == null) showNotice(text, 2500) }
     fun showNotice(text: String, ms: Long) {
         noticeJob?.cancel(); notice = text
         noticeJob = viewModelScope.launch { delay(ms); notice = null; undo = null }

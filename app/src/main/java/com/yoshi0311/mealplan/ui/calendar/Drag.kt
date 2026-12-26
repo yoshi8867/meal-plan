@@ -22,6 +22,10 @@ import com.yoshi0311.mealplan.data.WISH_DATE
 
 val WISH_CELL = WISH_DATE to Slot.LUNCH
 
+/** 휴지통: 날짜가 아닌 약속된 이름의 칸. 여기에 놓으면 카드를 지운다 */
+const val TRASH_DATE = "trash"
+val TRASH_CELL = TRASH_DATE to ""
+
 /** 놓을 자리: 날짜·끼니·그 칸 안 index */
 data class DropTarget(val date: String, val slot: String, val index: Int)
 
@@ -53,9 +57,13 @@ class DragController(private val wishPanel: Boolean = false) {
 
     private fun compute(): DropTarget? {
         val c = card ?: return null
-        // 달력의 위시리스트 패널(wishPanel)은 아래쪽을 덮으므로 먼저 본다. 거기선 자리 없이 맨 끝에 붙는다
+        if (cellBounds[TRASH_CELL]?.contains(pos) == true) return DropTarget(TRASH_DATE, "", 0) // 휴지통은 패널 위에 떠 있어 가장 먼저 본다
+        // 달력의 위시리스트 패널(wishPanel)은 아래쪽을 덮으므로 먼저 본다.
+        // 카드가 가로로 늘어서다 줄이 바뀌므로 글 읽는 순서로 센다: 윗줄 카드와, 같은 줄에서 손가락 왼쪽에 있는 카드가 앞이다
         if (wishPanel && cellBounds[WISH_CELL]?.contains(pos) == true)
-            return DropTarget(WISH_DATE, Slot.LUNCH, cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty().count { it.id != c.id })
+            return DropTarget(WISH_DATE, Slot.LUNCH, cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty().count { o ->
+                o.id != c.id && (cardBounds[o.id]?.let { b -> b.bottom <= pos.y || (b.top <= pos.y && b.center.x < pos.x) } ?: true)
+            })
         val (key, _) = cellBounds.entries.firstOrNull { it.value.contains(pos) } ?: return null
         val others = cards[key.first]?.get(key.second).orEmpty().filter { it.id != c.id }
         val index = others.count { o -> (cardBounds[o.id]?.center?.y ?: Float.MAX_VALUE) < pos.y }

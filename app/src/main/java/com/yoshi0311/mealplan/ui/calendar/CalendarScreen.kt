@@ -4,7 +4,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.background
@@ -137,9 +140,11 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
             }
         }
         FoodButton(food, if (wishOpen) "닫기" else "뭐먹", Modifier.align(Alignment.BottomEnd).padding(12.dp)) { wishOpen = !wishOpen; food = foodDeck.next() }
+        // 휴지통: 패널이 열려 있을 때 왼쪽 아래. 카드를 끌어다 놓으면 지운다
+        if (wishOpen) TrashButton(drag, Modifier.align(Alignment.BottomStart).padding(12.dp)) { vm.hint("카드를 길게 눌러 여기로 끌어오면 삭제됩니다") }
         // 드래그 안내 띠 / 옮긴 뒤 되돌리기
         val noticeText = when {
-            drag.active -> drag.target?.let { t -> val d = LocalDate.parse(t.date); if (t.date == WISH_DATE) "위시리스트로" else "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 · ${slotName(t.slot)} ${t.index + 1}번째" } ?: "놓을 칸으로 끌어가세요"
+            drag.active -> drag.target?.let { t -> if (t.date == TRASH_DATE) "놓으면 삭제" else if (t.date == WISH_DATE) "위시리스트 ${t.index + 1}번째" else LocalDate.parse(t.date).let { d -> "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 · ${slotName(t.slot)} ${t.index + 1}번째" } } ?: "놓을 칸으로 끌어가세요"
             else -> vm.notice
         }
         if (noticeText != null) Notice(noticeText, if (!drag.active && vm.undo != null) vm::undoMove else null, Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
@@ -172,6 +177,23 @@ private fun FoodButton(icon: Int, label: String, modifier: Modifier = Modifier, 
         }
         Text(label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
             modifier = Modifier.offset(y = (-4).dp).clip(RoundedCornerShape(9.dp)).background(mc.card).border(1.dp, mc.line, RoundedCornerShape(9.dp)).padding(horizontal = 8.dp, vertical = 1.dp))
+    }
+}
+
+/** 휴지통. 카드를 끄는 동안 또렷해지고, 카드가 위에 오면 빨갛게 커진다 */
+@Composable
+private fun TrashButton(drag: DragController, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val mc = LocalMealColors.current
+    val over = drag.target?.date == TRASH_DATE
+    DisposableEffect(drag) { onDispose { drag.cellBounds.remove(TRASH_CELL) } } // 패널을 닫으면 놓을 곳에서도 뺀다
+    val scale by animateFloatAsState(if (over) 1.25f else 1f, label = "trash")
+    Box(
+        modifier.size(56.dp).dropCell(drag, TRASH_DATE, "").scale(scale).clip(CircleShape)
+            .background(if (over) mc.out else mc.card).border(1.dp, if (over || drag.active) mc.out else mc.line, CircleShape)
+            .clickable(onClickLabel = "삭제 방법", role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(painterResource(R.drawable.ic_delete), contentDescription = "휴지통", tint = if (over) Color.White else if (drag.active) mc.out else mc.mute, modifier = Modifier.size(26.dp))
     }
 }
 
