@@ -72,6 +72,7 @@ import com.yoshi0311.mealplan.data.Menu
 import com.yoshi0311.mealplan.data.MenuStat
 import com.yoshi0311.mealplan.data.PlanCard
 import com.yoshi0311.mealplan.data.Slot
+import com.yoshi0311.mealplan.data.WISH_DATE
 import com.yoshi0311.mealplan.ui.calendar.DAY_NAMES
 import com.yoshi0311.mealplan.ui.calendar.DragController
 import com.yoshi0311.mealplan.ui.calendar.InsertLine
@@ -104,9 +105,11 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: DayViewMod
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 // 카드가 많으면 이 부분만 스크롤. 아래 띠·입력 행은 제 높이를 지킨다
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}/${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    val wish = date.toString() == WISH_DATE // 먹고 싶은 것 목록: 끼니 구분 없이 한 칸
+                    Text(if (wish) "먹고 싶은 것" else "${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}/${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-                    for (slot in listOf(Slot.LUNCH, Slot.DINNER)) SlotBox(date.toString(), slot, cards[slot].orEmpty(), drag, vm)
+                    if (wish) SlotBox(date.toString(), Slot.LUNCH, cards[Slot.LUNCH].orEmpty(), drag, vm, label = null)
+                    else for (slot in listOf(Slot.LUNCH, Slot.DINNER)) SlotBox(date.toString(), slot, cards[slot].orEmpty(), drag, vm)
                 }
 
                 Strip(vm)
@@ -175,7 +178,7 @@ private fun FieldBox(text: String, placeholder: String, interaction: MutableInte
 
 /** 점심 또는 저녁 칸: 카드 세로 목록 + 드롭 대상 */
 @Composable
-private fun SlotBox(date: String, slot: String, cards: List<PlanCard>, drag: DragController, vm: DayViewModel) {
+private fun SlotBox(date: String, slot: String, cards: List<PlanCard>, drag: DragController, vm: DayViewModel, label: String? = slotName(slot)) {
     val mc = LocalMealColors.current
     val haptic = LocalHapticFeedback.current
     val target = drag.target?.takeIf { it.date == date && it.slot == slot }
@@ -188,7 +191,7 @@ private fun SlotBox(date: String, slot: String, cards: List<PlanCard>, drag: Dra
             .padding(6.dp).defaultMinSize(minHeight = 40.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text(slotName(slot), fontSize = 10.5.sp, color = mc.mute, modifier = Modifier.padding(horizontal = 4.dp))
+        if (label != null) Text(label, fontSize = 10.5.sp, color = mc.mute, modifier = Modifier.padding(horizontal = 4.dp))
         cards.forEach { c ->
             val lifted = c.id == drag.card?.id
             if (target != null && !lifted && others.indexOf(c) == target.index) InsertLine()

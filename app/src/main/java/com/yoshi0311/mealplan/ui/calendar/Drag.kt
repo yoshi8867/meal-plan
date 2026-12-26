@@ -17,6 +17,10 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.yoshi0311.mealplan.data.PlanCard
+import com.yoshi0311.mealplan.data.Slot
+import com.yoshi0311.mealplan.data.WISH_DATE
+
+val WISH_CELL = WISH_DATE to Slot.LUNCH
 
 /** 놓을 자리: 날짜·끼니·그 칸 안 index */
 data class DropTarget(val date: String, val slot: String, val index: Int)
@@ -26,7 +30,7 @@ data class DropTarget(val date: String, val slot: String, val index: Int)
  * 칸·카드가 onGloballyPositioned로 root 좌표를 등록하고, 손가락 root 좌표로 칸 → 카드 중점 비교로 index를 구한다.
  * 놓으면 어디에 놓였는지만 [onDrop] 으로 뷰모델에 알린다.
  */
-class DragController {
+class DragController(private val wishPanel: Boolean = false) {
     val cellBounds = mutableStateMapOf<Pair<String, String>, Rect>()
     val cardBounds = mutableStateMapOf<Int, Rect>()
     /** (date, slot) -> 카드들 */
@@ -49,6 +53,9 @@ class DragController {
 
     private fun compute(): DropTarget? {
         val c = card ?: return null
+        // 달력의 먹고 싶은 것 패널(wishPanel)은 아래쪽을 덮으므로 먼저 본다. 거기선 자리 없이 맨 끝에 붙는다
+        if (wishPanel && cellBounds[WISH_CELL]?.contains(pos) == true)
+            return DropTarget(WISH_DATE, Slot.LUNCH, cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty().count { it.id != c.id })
         val (key, _) = cellBounds.entries.firstOrNull { it.value.contains(pos) } ?: return null
         val others = cards[key.first]?.get(key.second).orEmpty().filter { it.id != c.id }
         val index = others.count { o -> (cardBounds[o.id]?.center?.y ?: Float.MAX_VALUE) < pos.y }
@@ -58,8 +65,8 @@ class DragController {
 
 /** 화면에 보이는 카드와 놓았을 때 할 일을 컴포지션이 끝날 때마다 맞춰 둔다 */
 @Composable
-fun rememberDragController(cards: Map<String, Map<String, List<PlanCard>>>, onDrop: (PlanCard, DropTarget) -> Unit): DragController {
-    val ctrl = remember { DragController() }
+fun rememberDragController(cards: Map<String, Map<String, List<PlanCard>>>, onDrop: (PlanCard, DropTarget) -> Unit, wishPanel: Boolean = false): DragController {
+    val ctrl = remember { DragController(wishPanel) }
     SideEffect { ctrl.cards = cards; ctrl.onDrop = onDrop }
     return ctrl
 }

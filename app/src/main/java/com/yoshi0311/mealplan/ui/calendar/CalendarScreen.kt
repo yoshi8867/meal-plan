@@ -1,5 +1,6 @@
 package com.yoshi0311.mealplan.ui.calendar
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -22,7 +23,6 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,7 +38,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.setValue
@@ -76,6 +82,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.yoshi0311.mealplan.R
 import com.yoshi0311.mealplan.data.PlanCard
 import com.yoshi0311.mealplan.data.Slot
+import com.yoshi0311.mealplan.data.WISH_DATE
 import com.yoshi0311.mealplan.ui.day.DaySheet
 import com.yoshi0311.mealplan.ui.day.DayViewModel
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
@@ -90,11 +97,14 @@ private val HalfPage = object : PageSize {
 @Composable
 fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = hiltViewModel(), update: UpdateViewModel = hiltViewModel()) {
     val cards by vm.cards.collectAsStateWithLifecycle()
-    val drag = rememberDragController(cards, vm::move)
+    val drag = rememberDragController(cards, vm::move, wishPanel = true)
     day.openDate?.let { d -> DaySheet(d, cards[d.toString()].orEmpty(), day) }
     val pager = rememberPagerState(initialPage = WEEKS_BACK) { WEEKS_BACK + WEEKS_FWD + 1 }
     LaunchedEffect(Unit) { vm.refresh() } // 달력에 들어올 때마다 조용히 한 번 맞춘다
-    LifecycleResumeEffect(Unit) { vm.onResume(); onPauseOrDispose {} } // 자정을 넘겼으면 "오늘"을 옮긴다
+    // 먹고 싶은 것 패널: 단추를 눌러야 열린다. 열리면 아래 주 자리를 차지하고 달력은 한 주만 보인다(넘겨서 주를 맞춘다)
+    var wishOpen by rememberSaveable { mutableStateOf(false) }
+    var food by remember { mutableIntStateOf(FOOD_ICONS.random()) } // 단추의 먹거리 그림은 볼 때마다 바뀐다
+    LifecycleResumeEffect(Unit) { vm.onResume(); food = FOOD_ICONS.random(); onPauseOrDispose {} } // 자정을 넘겼으면 "오늘"을 옮긴다
     // 설치를 시도한 결과는 달력의 안내 띠로 보여 준다
     LaunchedEffect(update.result) { update.result?.let { vm.showNotice(it, 4000); update.resultShown() } }
     val monthOf = vm.weekStart(pager.currentPage).plusDays(3)
@@ -109,19 +119,15 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
                 UpdateButton(update)
                 SyncButton(vm)
             }
-            VerticalPager(state = pager, pageSize = HalfPage, beyondViewportPageCount = 1, userScrollEnabled = !drag.active, modifier = Modifier.weight(1f)) { page ->
+            VerticalPager(state = pager, pageSize = if (wishOpen) PageSize.Fill else HalfPage, beyondViewportPageCount = 1, userScrollEnabled = !drag.active, modifier = Modifier.weight(1f)) { page ->
                 WeekPage(vm.weekStart(page), vm.thisMonday, vm.today, cards, drag, day::open)
             }
+            if (wishOpen) WishPanel(cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty(), drag, onOpen = day::openWish, onPickToday = { day.openAndPick(vm.today) }, modifier = Modifier.weight(1f))
         }
-        ExtendedFloatingActionButton(
-            onClick = { day.openAndPick(vm.today) },
-            icon = { Icon(painterResource(R.drawable.ic_dice), contentDescription = null) },
-            text = { Text("뭐먹") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-        )
+        FoodButton(food, if (wishOpen) "닫기" else "뭐먹", Modifier.align(Alignment.BottomEnd).padding(12.dp)) { wishOpen = !wishOpen; food = FOOD_ICONS.random() }
         // 드래그 안내 띠 / 옮긴 뒤 되돌리기
         val noticeText = when {
-            drag.active -> drag.target?.let { t -> val d = LocalDate.parse(t.date); "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 · ${slotName(t.slot)} ${t.index + 1}번째" } ?: "놓을 칸으로 끌어가세요"
+            drag.active -> drag.target?.let { t -> val d = LocalDate.parse(t.date); if (t.date == WISH_DATE) "먹고 싶은 것으로" else "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 · ${slotName(t.slot)} ${t.index + 1}번째" } ?: "놓을 칸으로 끌어가세요"
             else -> vm.notice
         }
         if (noticeText != null) Notice(noticeText, if (!drag.active && vm.undo != null) vm::undoMove else null, Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
@@ -132,6 +138,28 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
                 .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(5.dp)))
         }
     }
+    }
+}
+
+/**
+ * 먹고 싶은 것 패널을 여닫는 단추. 바탕 없이 먹거리 그림만 띄우고(그림 모양대로 그림자) 아래에 작은 글자 딱지를 단다.
+ * 그림이 컬러라 단추 바탕색은 뺐다.
+ */
+@Composable
+private fun FoodButton(icon: Int, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val mc = LocalMealColors.current
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "먹고 싶은 것", role = Role.Button, onClick = onClick).padding(4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box {
+            // 그림자: 같은 그림을 검게 칠해 살짝 아래에 깐다(안드로이드 12부터는 흐리게)
+            Image(painterResource(icon), contentDescription = null, colorFilter = ColorFilter.tint(Color.Black.copy(alpha = 0.3f)),
+                modifier = Modifier.size(56.dp).offset(y = 2.dp).blur(3.dp))
+            Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(56.dp))
+        }
+        Text(label, fontSize = 11.sp, lineHeight = 14.sp, fontWeight = FontWeight.Medium,
+            modifier = Modifier.offset(y = (-4).dp).clip(RoundedCornerShape(9.dp)).background(mc.card).border(1.dp, mc.line, RoundedCornerShape(9.dp)).padding(horizontal = 8.dp, vertical = 1.dp))
     }
 }
 
