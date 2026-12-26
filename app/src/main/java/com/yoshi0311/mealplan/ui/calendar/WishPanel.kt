@@ -36,15 +36,24 @@ import com.yoshi0311.mealplan.data.Slot
 import com.yoshi0311.mealplan.data.WISH_DATE
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
 
-/** 뭐먹 단추에 무작위로 뜨는 먹거리 그림 (Iconito Food, drawable-nodpi/food_*.webp) */
+/** 뭐먹 단추에 무작위로 뜨는 그림: 먹거리(food_*)와 가게 로고(logo_*). drawable-nodpi 의 webp */
 val FOOD_ICONS = listOf(
-    R.drawable.food_bacon, R.drawable.food_beef, R.drawable.food_brownie, R.drawable.food_burger,
-    R.drawable.food_cake, R.drawable.food_cheese, R.drawable.food_chocolate, R.drawable.food_cookie,
-    R.drawable.food_cupcake, R.drawable.food_donut, R.drawable.food_dumpling, R.drawable.food_french_toast,
-    R.drawable.food_fried_egg_dish, R.drawable.food_fries, R.drawable.food_ice_cream, R.drawable.food_pancake,
-    R.drawable.food_pasta_dish, R.drawable.food_pizza, R.drawable.food_ramen, R.drawable.food_salmon,
-    R.drawable.food_sausage, R.drawable.food_strawberry, R.drawable.food_sushi, R.drawable.food_taco,
-    R.drawable.food_turkey, R.drawable.food_watermelon,
+    R.drawable.food_acai_bowl, R.drawable.food_bacon, R.drawable.food_bagel,
+    R.drawable.food_bibimbap, R.drawable.food_bossam, R.drawable.food_brownie, R.drawable.food_bungeoppang,
+    R.drawable.food_burger, R.drawable.food_cake, R.drawable.food_caramel_popcorn, R.drawable.food_cheese,
+    R.drawable.food_chocolate, R.drawable.food_cookie, R.drawable.food_corn_dog, R.drawable.food_cupcake,
+    R.drawable.food_donut, R.drawable.food_dumpling, R.drawable.food_french_toast, R.drawable.food_fried_chicken,
+    R.drawable.food_fried_egg_dish, R.drawable.food_fries, R.drawable.food_grilled_mackerel, R.drawable.food_ice_cream,
+    R.drawable.food_jambon_beurre, R.drawable.food_jjajangmyeon, R.drawable.food_jjigae, R.drawable.food_pancake,
+    R.drawable.food_pasta_dish, R.drawable.food_pho, R.drawable.food_pizza, R.drawable.food_ramen,
+    R.drawable.food_salmon, R.drawable.food_samgyeopsal, R.drawable.food_sandwich, R.drawable.food_sausage,
+    R.drawable.food_steak, R.drawable.food_strawberry, R.drawable.food_sushi, R.drawable.food_taco,
+    R.drawable.food_tomato_pasta, R.drawable.food_tteokbokki, R.drawable.food_turkey, R.drawable.food_watermelon,
+    R.drawable.food_yangnyeom_chicken, R.drawable.logo_baskin_robbins, R.drawable.logo_bbq, R.drawable.logo_bhc,
+    R.drawable.logo_burger_king, R.drawable.logo_cheogajip, R.drawable.logo_dunkin, R.drawable.logo_gongcha,
+    R.drawable.logo_isaac_toast, R.drawable.logo_krispy_kreme, R.drawable.logo_kyochon, R.drawable.logo_mcmorning,
+    R.drawable.logo_original_pancake_house, R.drawable.logo_papa_johns, R.drawable.logo_paris_baguette, R.drawable.logo_pizza_hut,
+    R.drawable.logo_shake_shack, R.drawable.logo_taco_bell,
 )
 
 /**
