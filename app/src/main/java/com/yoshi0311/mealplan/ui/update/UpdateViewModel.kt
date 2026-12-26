@@ -1,5 +1,6 @@
 package com.yoshi0311.mealplan.ui.update
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -29,7 +30,15 @@ class UpdateViewModel @Inject constructor(private val updater: Updater) : ViewMo
     /** 사용자가 눌러서 묻는 중이면 결과(최신·실패)를 말해 준다 */
     private var asked = false
 
+    /** 마지막으로 답을 받은 때(elapsedRealtime). 못 물어봤으면 0 이라 다음에 바로 다시 묻는다 */
+    private var checkedAt = 0L
+
     init { load() }
+
+    /** 화면으로 돌아올 때마다. 켜 둔 채 며칠 써도 새 버전을 알 수 있게 다시 묻되, 방금 물었으면 건너뛴다 */
+    fun onResume() {
+        if (checkedAt == 0L || SystemClock.elapsedRealtime() - checkedAt >= RECHECK_MS) load()
+    }
 
     /** 설정에서 누를 때. 조용히 묻는 중이었으면 그 답을 기다렸다가 말해 준다 */
     fun check() { asked = true; result = null; load() }
@@ -41,7 +50,7 @@ class UpdateViewModel @Inject constructor(private val updater: Updater) : ViewMo
             val r = runCatching { updater.check() }
             withContext(Dispatchers.Main) {
                 busy = false
-                r.onSuccess { newRelease = it }
+                r.onSuccess { newRelease = it; checkedAt = SystemClock.elapsedRealtime() }
                 if (asked) result = r.fold({ if (it == null) "최신 버전입니다 (${BuildConfig.VERSION_NAME})" else null }, { "실패: ${it.message}" })
                 asked = false
             }
@@ -58,4 +67,6 @@ class UpdateViewModel @Inject constructor(private val updater: Updater) : ViewMo
         }
     }
     fun resultShown() { result = null }
+
+    private companion object { const val RECHECK_MS = 10 * 60_000L }
 }

@@ -92,6 +92,8 @@ import com.yoshi0311.mealplan.R
 import com.yoshi0311.mealplan.data.PlanCard
 import com.yoshi0311.mealplan.data.Slot
 import com.yoshi0311.mealplan.data.WISH_DATE
+import com.yoshi0311.mealplan.data.wishCol
+import com.yoshi0311.mealplan.data.wishRow
 import com.yoshi0311.mealplan.ui.day.DaySheet
 import com.yoshi0311.mealplan.ui.day.DayViewModel
 import com.yoshi0311.mealplan.ui.theme.LocalMealColors
@@ -108,7 +110,7 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
     // 위시리스트 패널: 단추를 눌러야 열린다. 열리면 아래 주를 덮어 달력은 한 주만 보인다(넘겨서 주를 맞춘다)
     var wishOpen by rememberSaveable { mutableStateOf(false) }
     var food by remember { mutableIntStateOf(foodDeck.next()) } // 단추의 먹거리 그림은 볼 때마다 바뀐다
-    LifecycleResumeEffect(Unit) { vm.onResume(); food = foodDeck.next(); onPauseOrDispose {} } // 자정을 넘겼으면 "오늘"을 옮긴다
+    LifecycleResumeEffect(Unit) { vm.onResume(); update.onResume(); food = foodDeck.next(); onPauseOrDispose {} } // 자정을 넘겼으면 "오늘"을 옮긴다
     // 설치를 시도한 결과는 달력의 안내 띠로 보여 준다
     LaunchedEffect(update.result) { update.result?.let { vm.showNotice(it, 4000); update.resultShown() } }
     val monthOf = vm.weekStart(pager.currentPage).plusDays(3)
@@ -134,17 +136,17 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
                 androidx.compose.animation.AnimatedVisibility(wishOpen, Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.5f),
                     enter = slideInVertically(tween(260)) { it } + fadeIn(tween(160)), exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(200))) {
                     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).pointerInput(Unit) {}) {
-                        WishPanel(cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty(), drag, onOpen = day::openWish, onPickToday = { day.openAndPick(vm.today) }, modifier = Modifier.fillMaxSize())
+                        WishPanel(cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty(), drag, onAdd = day::openWish, onEdit = day::openWishCard, modifier = Modifier.fillMaxSize())
                     }
                 }
             }
         }
         FoodButton(food, if (wishOpen) "닫기" else "뭐먹", Modifier.align(Alignment.BottomEnd).padding(12.dp)) { wishOpen = !wishOpen; food = foodDeck.next() }
-        // 휴지통: 패널이 열려 있을 때 왼쪽 아래. 카드를 끌어다 놓으면 지운다
-        if (wishOpen) TrashButton(drag, Modifier.align(Alignment.BottomStart).padding(12.dp)) { vm.hint("카드를 길게 눌러 여기로 끌어오면 삭제됩니다") }
+        // 휴지통: 패널이 열려 있고 카드를 끄는 동안에만 왼쪽 아래에 뜬다(평소에는 첫 열을 가리지 않게). 끌어다 놓으면 지운다
+        if (wishOpen && drag.active) TrashButton(drag, Modifier.align(Alignment.BottomStart).padding(12.dp)) { vm.hint("카드를 길게 눌러 여기로 끌어오면 삭제됩니다") }
         // 드래그 안내 띠 / 옮긴 뒤 되돌리기
         val noticeText = when {
-            drag.active -> drag.target?.let { t -> if (t.date == TRASH_DATE) "놓으면 삭제" else if (t.date == WISH_DATE) "위시리스트 ${t.index + 1}번째" else LocalDate.parse(t.date).let { d -> "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 · ${slotName(t.slot)} ${t.index + 1}번째" } } ?: "놓을 칸으로 끌어가세요"
+            drag.active -> drag.target?.let { t -> if (t.date == TRASH_DATE) "놓으면 삭제" else if (t.date == WISH_DATE) wishTargetText(cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty(), t.index) else LocalDate.parse(t.date).let { d -> "${DAY_NAMES[d.dayOfWeek.value - 1]} ${d.dayOfMonth}일 · ${slotName(t.slot)} ${t.index + 1}번째" } } ?: "놓을 칸으로 끌어가세요"
             else -> vm.notice
         }
         if (noticeText != null) Notice(noticeText, if (!drag.active && vm.undo != null) vm::undoMove else null, Modifier.align(Alignment.TopCenter).padding(top = 48.dp))
@@ -156,6 +158,13 @@ fun CalendarScreen(vm: CalendarViewModel = hiltViewModel(), day: DayViewModel = 
         }
     }
     }
+}
+
+/** 끄는 동안 띠에 보일 말: 왼쪽에서 몇째 열의 몇째 자리인지, 또는 새 열 */
+private fun wishTargetText(wishes: List<PlanCard>, ord: Int): String {
+    val cols = wishes.map { wishCol(it.ord) }.distinct().sorted()
+    val i = cols.indexOf(wishCol(ord))
+    return if (i < 0) "위시리스트 새 열" else "위시리스트 ${i + 1}열 ${wishRow(ord) + 1}번째"
 }
 
 /**

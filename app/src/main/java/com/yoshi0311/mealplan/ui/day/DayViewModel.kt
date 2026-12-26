@@ -50,10 +50,12 @@ class DayViewModel @Inject constructor(private val repo: MealRepository, private
 
     /** slot = 격자에서 탭한 칸. 그 칸이 추가 대상으로 선택된 채 열린다(null이면 설정의 기본 규칙) */
     fun open(date: LocalDate, slot: String? = null) { openDate = date; query = ""; editing = null; hits = emptyList(); showOld = false; picked = null; rolled = false; targetSlot = slot; refreshStats() }
-    /** 위시리스트 목록을 시트로 연다(추가·수정·삭제는 날짜 시트와 같은 화면) */
-    fun openWish() = open(LocalDate.parse(WISH_DATE), Slot.LUNCH)
-    /** "오늘 뽑기": 오늘 시트 + 하나 뽑기 */
-    fun openAndPick(today: LocalDate) { open(today); pickRandom() }
+    /** 위시리스트 시트. 목록은 달력의 패널에 있으므로 시트에는 카드 하나의 입력창만 보인다 */
+    val wish get() = openDate?.toString() == WISH_DATE
+    /** 위시리스트에 새 카드 넣기 */
+    fun openWish() { open(LocalDate.parse(WISH_DATE), Slot.LUNCH); memo = ""; memoOpen = false }
+    /** 위시리스트 카드 하나 고치기 */
+    fun openWishCard(c: PlanCard) { open(LocalDate.parse(WISH_DATE), Slot.LUNCH); startEdit(c) }
     fun close() { openDate = null }
 
     fun toggleFilter(out: Boolean) { filter = if (filter == out) null else out; if (showOld) showOldMenus() }
@@ -98,10 +100,14 @@ class DayViewModel @Inject constructor(private val repo: MealRepository, private
         val e = editing
         viewModelScope.launch {
             if (e != null) repo.editCard(e.id, n, isOut, memo) else repo.addCard(d, n, isOut, settings.fillEmptyFirst, targetSlot, memo)
+            val w = wish
             cancelEdit(); refreshStats()
+            if (w) close() // 위시리스트 시트는 카드 하나만 다루므로 넣거나 고치면 닫는다
         }
     }
-    fun deleteEditing() { val e = editing ?: return; viewModelScope.launch { repo.deleteCard(e.id) }; cancelEdit() }
+    fun deleteEditing() { val e = editing ?: return; viewModelScope.launch { repo.deleteCard(e.id) }; stopEdit() }
+    /** 수정 그만두기. 위시리스트 시트는 고치던 카드 말고는 보여 줄 것이 없어 닫는다 */
+    fun stopEdit() { val w = wish; cancelEdit(); if (w) close() }
 
     private fun refreshStats() { viewModelScope.launch { stats = repo.statsNow().associateBy { it.menuId } } }
 }

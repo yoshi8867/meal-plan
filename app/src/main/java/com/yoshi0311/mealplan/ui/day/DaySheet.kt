@@ -105,11 +105,11 @@ fun DaySheet(date: LocalDate, cards: Map<String, List<PlanCard>>, vm: DayViewMod
             Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 12.dp).imePadding(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 // 카드가 많으면 이 부분만 스크롤. 아래 띠·입력 행은 제 높이를 지킨다
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    val wish = date.toString() == WISH_DATE // 위시리스트 목록: 끼니 구분 없이 한 칸
-                    Text(if (wish) "위시리스트" else "${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}/${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    val wish = date.toString() == WISH_DATE
+                    Text(if (wish) (if (vm.editing != null) "위시리스트 카드 고치기" else "위시리스트에 추가") else "${DAY_NAMES[date.dayOfWeek.value - 1]} ${date.monthValue}/${date.dayOfMonth}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-                    if (wish) SlotBox(date.toString(), Slot.LUNCH, cards[Slot.LUNCH].orEmpty(), drag, vm, label = null)
-                    else for (slot in listOf(Slot.LUNCH, Slot.DINNER)) SlotBox(date.toString(), slot, cards[slot].orEmpty(), drag, vm)
+                    // 위시리스트는 목록을 달력의 패널이 보여 주므로 여기서는 카드 하나의 입력창만 둔다
+                    if (!wish) for (slot in listOf(Slot.LUNCH, Slot.DINNER)) SlotBox(date.toString(), slot, cards[slot].orEmpty(), drag, vm)
                 }
 
                 Strip(vm)
@@ -227,7 +227,7 @@ private fun Strip(vm: DayViewModel) {
     LazyRow(Modifier.fillMaxWidth().height(CHIP_H), horizontalArrangement = Arrangement.spacedBy(6.dp, if (vm.editing != null) Alignment.End else Alignment.Start), verticalAlignment = Alignment.CenterVertically) {
         if (vm.editing != null) {
             item { Chip("삭제", color = mc.out, tintBorder = false) { vm.deleteEditing() } }
-            item { Chip("수정 취소") { vm.cancelEdit() } }
+            item { Chip("수정 취소") { vm.stopEdit() } }
         } else if (vm.query.isNotBlank() && !vm.showOld && !vm.rolled) {
             items(vm.hits, key = { it.id }) { m -> MenuChip(m, vm.stats[m.id], vm.picked?.id == m.id) { vm.pick(m) } }
             if (vm.hits.none { it.name.equals(vm.query.trim(), ignoreCase = true) }) item { Chip("+ \"${vm.query.trim()}\" 새로 등록") { vm.submit() } }

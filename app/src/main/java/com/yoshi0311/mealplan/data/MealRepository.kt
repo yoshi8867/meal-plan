@@ -69,22 +69,31 @@ class MealRepository @Inject constructor(
         val menu = if (name.isBlank()) null else upsertMenu(name, isOut) // 이름 없으면 메모만 있는 카드
         val d = date.toString()
         val slot = slotOverride ?: if (fillEmptyFirst && planDao.slotList(d, Slot.LUNCH).isEmpty()) Slot.LUNCH else Slot.DINNER
-        val ord = planDao.slotList(d, slot).size
+        val ord = planDao.slotList(d, slot).let { l -> if (d == WISH_DATE) wishAppendOrd(l.map { it.ord }) else l.size }
         val p = Plan(date = d, slot = slot, menuId = menu?.id, ord = ord, memo = memo?.trim()?.ifEmpty { null }, isOut = menu != null && isOut)
         return p.copy(id = planDao.insert(p).toInt()).also { sync.requestSync() }
     }
 
-    /** 카드를 (date, slot)의 index 자리로. 같은 칸 안 재배치 포함 */
+    /** 칸 안 순서를 빈틈없이 다시 매긴 ord. 위시리스트는 열을 지킨다 */
+    private fun ords(date: String, list: List<Plan>): List<Pair<Plan, Int>> =
+        if (date == WISH_DATE) wishRenumber(list) { it.ord } else list.mapIndexed { i, x -> x to i }
+
+    /**
+     * 카드를 (date, slot)의 index 자리로. 같은 칸 안 재배치 포함.
+     * 위시리스트로 옮길 때 index 는 열 번호와 열 안 순서를 담은 ord([wishOrd])다.
+     */
     suspend fun moveCard(id: Int, date: LocalDate, slot: String, index: Int) {
         val p = planDao.byId(id) ?: return
         val d = date.toString()
         val from = planDao.slotList(p.date, p.slot).filter { it.id != id }
-        val to = if (p.date == d && p.slot == slot) from.toMutableList() else planDao.slotList(d, slot).toMutableList()
-        to.add(index.coerceIn(0, to.size), p)
+        val same = p.date == d && p.slot == slot
+        val base = if (same) from else planDao.slotList(d, slot)
+        val to = if (d == WISH_DATE) wishInsert(base, p, index) { it.ord }
+            else base.toMutableList().apply { add(index.coerceIn(0, size), p) }.mapIndexed { i, x -> x to i }
         val t = now()
         val changed = mutableListOf<Plan>()
-        from.forEachIndexed { i, x -> if (x.ord != i) changed += x.copy(ord = i, syncStatus = SyncStatus.PENDING, localUpdatedAt = t) }
-        to.forEachIndexed { i, x -> changed += x.copy(date = d, slot = slot, ord = i, syncStatus = SyncStatus.PENDING, localUpdatedAt = t) }
+        if (!same) ords(p.date, from).forEach { (x, o) -> if (x.ord != o) changed += x.copy(ord = o, syncStatus = SyncStatus.PENDING, localUpdatedAt = t) }
+        to.forEach { (x, o) -> if (x.id == id || x.ord != o) changed += x.copy(date = d, slot = slot, ord = o, syncStatus = SyncStatus.PENDING, localUpdatedAt = t) }
         planDao.updateAll(changed)
         sync.requestSync()
     }
@@ -109,7 +118,7 @@ class MealRepository @Inject constructor(
         planDao.update(p.copy(isDeleted = true, syncStatus = SyncStatus.PENDING, localUpdatedAt = now()))
         // 뒤 카드 ord 당기기
         val t = now()
-        planDao.slotList(p.date, p.slot).forEachIndexed { i, x -> if (x.ord != i) planDao.update(x.copy(ord = i, syncStatus = SyncStatus.PENDING, localUpdatedAt = t)) }
+        ords(p.date, planDao.slotList(p.date, p.slot)).forEach { (x, o) -> if (x.ord != o) planDao.update(x.copy(ord = o, syncStatus = SyncStatus.PENDING, localUpdatedAt = t)) }
         sync.requestSync()
     }
 

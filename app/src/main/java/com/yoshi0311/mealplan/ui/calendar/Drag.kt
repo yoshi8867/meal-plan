@@ -16,9 +16,14 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.unit.toSize
 import com.yoshi0311.mealplan.data.PlanCard
 import com.yoshi0311.mealplan.data.Slot
 import com.yoshi0311.mealplan.data.WISH_DATE
+import com.yoshi0311.mealplan.data.wishCol
+import com.yoshi0311.mealplan.data.wishNewColumnOrd
+import com.yoshi0311.mealplan.data.wishOrd
 
 val WISH_CELL = WISH_DATE to Slot.LUNCH
 
@@ -37,6 +42,9 @@ data class DropTarget(val date: String, val slot: String, val index: Int)
 class DragController(private val wishPanel: Boolean = false) {
     val cellBounds = mutableStateMapOf<Pair<String, String>, Rect>()
     val cardBounds = mutableStateMapOf<Int, Rect>()
+    /** 위시리스트 패널의 열(열 번호 -> 화면에 보이는 자리). 열 사이 틈([colGap])은 왼쪽 열로 친다 */
+    val colBounds = mutableStateMapOf<Int, Rect>()
+    var colGap = 0f
     /** (date, slot) -> 카드들 */
     var cards: Map<String, Map<String, List<PlanCard>>> = emptyMap()
     var onDrop: (PlanCard, DropTarget) -> Unit = { _, _ -> }
@@ -48,6 +56,8 @@ class DragController(private val wishPanel: Boolean = false) {
 
     fun start(c: PlanCard, p: Offset) { card = c; pos = p; target = compute() }
     fun move(p: Offset) { pos = p; target = compute() }
+    /** 손가락은 그대로인데 밑의 목록이 스크롤됐을 때 놓을 자리를 다시 구한다 */
+    fun refresh() { if (active) target = compute() }
     fun cancel() { card = null; target = null }
     fun end() {
         val c = card; val t = target
@@ -58,12 +68,16 @@ class DragController(private val wishPanel: Boolean = false) {
     private fun compute(): DropTarget? {
         val c = card ?: return null
         if (cellBounds[TRASH_CELL]?.contains(pos) == true) return DropTarget(TRASH_DATE, "", 0) // 휴지통은 패널 위에 떠 있어 가장 먼저 본다
-        // 달력의 위시리스트 패널(wishPanel)은 아래쪽을 덮으므로 먼저 본다.
-        // 카드가 가로로 늘어서다 줄이 바뀌므로 글 읽는 순서로 센다: 윗줄 카드와, 같은 줄에서 손가락 왼쪽에 있는 카드가 앞이다
-        if (wishPanel && cellBounds[WISH_CELL]?.contains(pos) == true)
-            return DropTarget(WISH_DATE, Slot.LUNCH, cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty().count { o ->
-                o.id != c.id && (cardBounds[o.id]?.let { b -> b.bottom <= pos.y || (b.top <= pos.y && b.center.x < pos.x) } ?: true)
-            })
+        // 달력의 위시리스트 패널(wishPanel)은 아래쪽을 덮으므로 먼저 본다. 손가락이 있는 열 → 그 열 안에서 위에 있는 카드 수.
+        // 어느 열에도 닿지 않으면(맨 오른쪽 빈 자리) 새 열을 만든다. index 는 열과 순서를 담은 ord 다
+        if (wishPanel && cellBounds[WISH_CELL]?.contains(pos) == true) {
+            val others = cards[WISH_DATE]?.get(Slot.LUNCH).orEmpty().filter { it.id != c.id }
+            val all = if (c.date == WISH_DATE) others + c else others
+            val col = all.map { wishCol(it.ord) }.distinct().sorted().firstOrNull { k -> colBounds[k]?.let { b -> b.width > 0f && pos.x < b.right + colGap } == true }
+                ?: return DropTarget(WISH_DATE, Slot.LUNCH, wishNewColumnOrd(all.map { it.ord }))
+            val row = others.count { o -> wishCol(o.ord) == col && (cardBounds[o.id]?.center?.y ?: Float.MAX_VALUE) < pos.y }
+            return DropTarget(WISH_DATE, Slot.LUNCH, wishOrd(col, row))
+        }
         val (key, _) = cellBounds.entries.firstOrNull { it.value.contains(pos) } ?: return null
         val others = cards[key.first]?.get(key.second).orEmpty().filter { it.id != c.id }
         val index = others.count { o -> (cardBounds[o.id]?.center?.y ?: Float.MAX_VALUE) < pos.y }
@@ -81,7 +95,8 @@ fun rememberDragController(cards: Map<String, Map<String, List<PlanCard>>>, onDr
 
 /** 카드에 붙이는 modifier: 위치 등록 + 롱탭 드래그 */
 fun Modifier.dragCard(ctrl: DragController, card: PlanCard, haptic: HapticFeedback): Modifier = this
-    .onGloballyPositioned { ctrl.cardBounds[card.id] = it.boundsInRoot() }
+    // 스크롤로 가려진 카드도 제 자리를 알 수 있게 잘리지 않은 자리를 적는다
+    .onGloballyPositioned { ctrl.cardBounds[card.id] = Rect(it.positionInRoot(), it.size.toSize()) }
     .pointerInput(card.id, ctrl) {
         detectDragGesturesAfterLongPress(
             onDragStart = { o ->

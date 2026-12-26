@@ -28,6 +28,37 @@ object Slot {
  */
 const val WISH_DATE = "9999-12-31"
 
+/**
+ * 위시리스트는 열로 나뉜다. 열을 따로 저장하지 않고 카드의 ord 에 같이 담는다: ord = 열 번호 × [WISH_COL] + 열 안 순서.
+ * 카드가 없는 열은 그냥 없는 열이라 빈 열은 저절로 사라지고, 열 번호는 건너뛰어도 된다(작은 번호가 왼쪽).
+ * 예전 판이 넣은 카드(ord 0, 1, 2…)는 모두 0번 열이다.
+ */
+const val WISH_COL = 1000
+fun wishCol(ord: Int) = ord / WISH_COL
+fun wishRow(ord: Int) = ord % WISH_COL
+fun wishOrd(col: Int, row: Int) = col * WISH_COL + row
+
+/** 열은 그대로 두고 열 안에서만 0부터 다시 매긴 ord */
+fun <T> wishRenumber(list: List<T>, ord: (T) -> Int): List<Pair<T, Int>> =
+    list.sortedBy(ord).groupBy { wishCol(ord(it)) }.flatMap { (k, col) -> col.mapIndexed { i, x -> x to wishOrd(k, i) } }
+
+/** [item] 을 [at](열 번호와 열 안 순서를 담은 ord) 자리에 끼운 뒤의 ord 들. [others] 에는 item 이 없어야 한다 */
+fun <T> wishInsert(others: List<T>, item: T, at: Int, ord: (T) -> Int): List<Pair<T, Int>> {
+    val a = at.coerceAtLeast(0)
+    val (col, rest) = others.sortedBy(ord).partition { wishCol(ord(it)) == wishCol(a) }
+    val placed = col.toMutableList().apply { add(wishRow(a).coerceIn(0, size), item) }
+    return wishRenumber(rest, ord) + placed.mapIndexed { i, x -> x to wishOrd(wishCol(a), i) }
+}
+
+/** 새 카드가 들어갈 자리: 첫 열의 맨 끝. 카드가 하나도 없으면 0번 열 맨 위 */
+fun wishAppendOrd(ords: List<Int>): Int {
+    val k = wishCol(ords.minOrNull() ?: return 0)
+    return ords.filter { wishCol(it) == k }.max() + 1
+}
+
+/** 맨 오른쪽에 새로 만드는 열의 맨 위 */
+fun wishNewColumnOrd(ords: List<Int>): Int = wishOrd((ords.maxOrNull()?.let { wishCol(it) } ?: -1) + 1, 0)
+
 /** 어느 날 어느 끼니에 꽂힌 카드. 같은 (date, slot) 안에서 ord 순 */
 @Entity(
     tableName = "plans",
